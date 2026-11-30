@@ -155,15 +155,15 @@ const Home: React.FC<HomeProps> = ({ onNavigate }) => {
             </span>
             <div className="flex items-baseline gap-1">
               <span className="text-3xl font-black text-slate-900 dark:text-white">
-                ₹{combinedBalance.toFixed(2)}
+                â‚¹{combinedBalance.toFixed(2)}
               </span>
               <span className="text-xs text-slate-800 dark:text-slate-400 font-bold">INR</span>
             </div>
             {/* Wallet breakdowns */}
             <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-[11px] font-semibold text-slate-800 dark:text-slate-400">
-              <span>Dep: <b className="text-slate-900 dark:text-white">₹{user.balance.deposit}</b></span>
-              <span>Win: <b className="text-emerald-600 dark:text-emerald-400">₹{user.balance.win}</b></span>
-              <span>Bonus: <b className="text-indigo-600 dark:text-indigo-400">₹{user.balance.bonus}</b></span>
+              <span>Dep: <b className="text-slate-900 dark:text-white">â‚¹{user.balance.deposit}</b></span>
+              <span>Win: <b className="text-emerald-600 dark:text-emerald-400">â‚¹{user.balance.win}</b></span>
+              <span>Bonus: <b className="text-indigo-600 dark:text-indigo-400">â‚¹{user.balance.bonus}</b></span>
             </div>
           </div>
           
@@ -190,7 +190,7 @@ const Home: React.FC<HomeProps> = ({ onNavigate }) => {
           <div className="p-2.5 rounded-full bg-white/15 backdrop-blur-md">
             <Play size={24} className="fill-current text-white" />
           </div>
-          <span className="text-xs tracking-wider uppercase">🎮 Quick Play</span>
+          <span className="text-xs tracking-wider uppercase">ðŸŽ® Quick Play</span>
         </button>
 
         {/* Create Private Room */}
@@ -204,7 +204,7 @@ const Home: React.FC<HomeProps> = ({ onNavigate }) => {
           <div className="p-2.5 rounded-full bg-white/15 backdrop-blur-md">
             <PlusCircle size={24} />
           </div>
-          <span className="text-xs tracking-wider uppercase">➕ Host Private Match</span>
+          <span className="text-xs tracking-wider uppercase">âž• Host Private Match</span>
         </button>
 
         {/* Friends Network */}
@@ -218,7 +218,7 @@ const Home: React.FC<HomeProps> = ({ onNavigate }) => {
           <div className="p-2.5 rounded-full bg-white/15 backdrop-blur-md">
             <Users size={24} />
           </div>
-          <span className="text-xs tracking-wider uppercase">👥 Friends</span>
+          <span className="text-xs tracking-wider uppercase">ðŸ‘¥ Friends</span>
         </button>
       </div>
 
@@ -233,7 +233,7 @@ const Home: React.FC<HomeProps> = ({ onNavigate }) => {
           <div className="p-2 rounded-xl bg-blue-500/10 text-blue-500 dark:text-blue-400">
             <PlusCircle size={20} />
           </div>
-          <span className="text-[10px] font-bold uppercase tracking-wider">🔑 Join Code</span>
+          <span className="text-[10px] font-bold uppercase tracking-wider">ðŸ”‘ Join Code</span>
         </button>
 
         {/* Match History */}
@@ -244,7 +244,7 @@ const Home: React.FC<HomeProps> = ({ onNavigate }) => {
           <div className="p-2 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
             <History size={20} />
           </div>
-          <span className="text-[10px] font-bold uppercase tracking-wider">📜 Match History</span>
+          <span className="text-[10px] font-bold uppercase tracking-wider">ðŸ“œ Match History</span>
         </button>
 
         {/* Leaderboard */}
@@ -255,7 +255,7 @@ const Home: React.FC<HomeProps> = ({ onNavigate }) => {
           <div className="p-2 rounded-xl bg-yellow-500/10 text-yellow-600 dark:text-yellow-400">
             <Trophy size={20} />
           </div>
-          <span className="text-[10px] font-bold uppercase tracking-wider">🏆 Leaderboard</span>
+          <span className="text-[10px] font-bold uppercase tracking-wider">ðŸ† Leaderboard</span>
         </button>
 
         {/* Referral */}
@@ -266,7 +266,7 @@ const Home: React.FC<HomeProps> = ({ onNavigate }) => {
           <div className="p-2 rounded-xl bg-pink-500/10 text-pink-500 dark:text-pink-400">
             <Share2 size={20} />
           </div>
-          <span className="text-[10px] font-bold uppercase tracking-wider">🎁 Referrals</span>
+          <span className="text-[10px] font-bold uppercase tracking-wider">ðŸŽ Referrals</span>
         </button>
 
       </div>
@@ -277,15 +277,15 @@ const Home: React.FC<HomeProps> = ({ onNavigate }) => {
           <button onClick={() => { audioSynth.playClick(); onNavigate('settings'); }} className="hover:text-indigo-500 flex items-center gap-1">
             <Settings size={14} /> Settings
           </button>
-          <span>•</span>
+          <span>â€¢</span>
           <button onClick={() => { audioSynth.playClick(); onNavigate('support'); }} className="hover:text-indigo-500 flex items-center gap-1">
             <HelpCircle size={14} /> Help Support
           </button>
-          <span>•</span>
+          <span>â€¢</span>
           <button onClick={() => { audioSynth.playClick(); onNavigate('privacy-policy'); }} className="hover:text-indigo-500">
             Privacy Policy
           </button>
-          <span>•</span>
+          <span>â€¢</span>
           <button onClick={() => { audioSynth.playClick(); onNavigate('terms-conditions'); }} className="hover:text-indigo-500">
             Terms
           </button>
