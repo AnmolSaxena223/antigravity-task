@@ -1,4 +1,5 @@
-import { Schema, model, Document, Types } from 'mongoose';
+import { Schema, model, Document, Model, Types } from 'mongoose';
+import { generateUniqueFriendId } from '../utils/friendId';
 
 export interface IUser extends Document {
   email: string;
@@ -118,22 +119,13 @@ const UserSchema = new Schema<IUser>(
   { timestamps: true }
 );
 
-// Pre-save hook to generate unique friendId
-UserSchema.pre('save', async function (this: any, next) {
-  if (!this.friendId) {
-    let unique = false;
-    let friendId = '';
-    const UserModel = this.constructor as any;
-    while (!unique) {
-      friendId = 'FR-' + Math.floor(100000 + Math.random() * 900000).toString();
-      const existing = await UserModel.findOne({ friendId });
-      if (!existing) {
-        unique = true;
-      }
-    }
-    this.friendId = friendId;
+UserSchema.pre('save', async function () {
+  if (!this.friendId || this.friendId === 'FR-000000') {
+    const UserModel = this.constructor as Model<IUser>;
+    this.friendId = await generateUniqueFriendId(async friendId => {
+      return Boolean(await UserModel.exists({ friendId, _id: { $ne: this._id } }));
+    });
   }
-  next();
 });
 
 // Method to sum entire balance helper

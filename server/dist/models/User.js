@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.User = void 0;
 const mongoose_1 = require("mongoose");
+const friendId_1 = require("../utils/friendId");
 const UserSchema = new mongoose_1.Schema({
     email: {
         type: String,
@@ -85,22 +86,13 @@ const UserSchema = new mongoose_1.Schema({
         default: Date.now,
     },
 }, { timestamps: true });
-// Pre-save hook to generate unique friendId
-UserSchema.pre('save', async function (next) {
-    if (!this.friendId) {
-        let unique = false;
-        let friendId = '';
+UserSchema.pre('save', async function () {
+    if (!this.friendId || this.friendId === 'FR-000000') {
         const UserModel = this.constructor;
-        while (!unique) {
-            friendId = 'FR-' + Math.floor(100000 + Math.random() * 900000).toString();
-            const existing = await UserModel.findOne({ friendId });
-            if (!existing) {
-                unique = true;
-            }
-        }
-        this.friendId = friendId;
+        this.friendId = await (0, friendId_1.generateUniqueFriendId)(async (friendId) => {
+            return Boolean(await UserModel.exists({ friendId, _id: { $ne: this._id } }));
+        });
     }
-    next();
 });
 // Method to sum entire balance helper
 UserSchema.virtual('totalBalance').get(function () {

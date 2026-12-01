@@ -14,6 +14,7 @@ import {
   generateRandomString
 } from '../utils/security';
 import { sendOTPEmail } from '../services/emailService';
+import { generateUniqueFriendId } from '../utils/friendId';
 
 /**
  * Register User
@@ -52,10 +53,14 @@ export const register = async (req: AuthenticatedRequest, res: Response) => {
     const otpExpiry = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes
 
     const hashedPassword = password ? await hashPassword(password) : undefined;
+    const friendId = await generateUniqueFriendId(async candidate => {
+      return Boolean(await User.exists({ friendId: candidate }));
+    });
 
     const user = new User({
       email: email.toLowerCase(),
       name: name || 'Ludo Player',
+      friendId,
       password: hashedPassword,
       otp,
       otpExpiry,

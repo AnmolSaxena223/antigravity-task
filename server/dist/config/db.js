@@ -7,30 +7,32 @@ exports.connectDB = void 0;
 const mongoose_1 = __importDefault(require("mongoose"));
 const env_1 = require("./env");
 const User_1 = require("../models/User");
+const migrateLegacyFriendIds = async () => {
+    const usersWithoutFriendId = await User_1.User.find({
+        $or: [
+            { friendId: { $exists: false } },
+            { friendId: null },
+            { friendId: '' },
+            { friendId: 'FR-000000' }
+        ]
+    });
+    if (usersWithoutFriendId.length === 0)
+        return;
+    console.log(`[Migration] Generating Friend IDs for ${usersWithoutFriendId.length} users...`);
+    for (const user of usersWithoutFriendId) {
+        user.friendId = undefined;
+        await user.save();
+    }
+    console.log('[Migration] Friend ID generation complete.');
+};
 const connectDB = async () => {
     try {
         const conn = await mongoose_1.default.connect(env_1.config.MONGO_URI);
         console.log(`[Database] MongoDB Connected: ${conn.connection.host}`);
-        // Auto-migrate legacy users missing friendId
-        const usersWithoutFriendId = await User_1.User.find({
-            $or: [
-                { friendId: { $exists: false } },
-                { friendId: null },
-                { friendId: "" }
-            ]
-        });
-        if (usersWithoutFriendId.length > 0) {
-            console.log(`[Migration] Generating friendId for ${usersWithoutFriendId.length} users...`);
-            for (const u of usersWithoutFriendId) {
-                // Force pre-save hook by clearing friendId
-                u.friendId = undefined;
-                await u.save();
-            }
-            console.log(`[Migration] FriendId generation complete.`);
-        }
+        await migrateLegacyFriendIds();
     }
     catch (error) {
-        console.error(`[Database] Error connecting to MongoDB: ${error.message}`);
+        console.error(`[Database] Connection or startup migration failed: ${error.message}`);
         process.exit(1);
     }
 };

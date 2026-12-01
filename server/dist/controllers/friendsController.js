@@ -5,6 +5,7 @@ const User_1 = require("../models/User");
 const Friend_1 = require("../models/Friend");
 const FriendRequest_1 = require("../models/FriendRequest");
 const socketService_1 = require("../services/socketService");
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /**
  * Send a Friend Request
  */
@@ -280,24 +281,26 @@ const removeFriend = async (req, res) => {
 };
 exports.removeFriend = removeFriend;
 /**
- * Search User by friendId or name
+ * Search users by Friend ID, username, or email
  */
 const searchFriend = async (req, res) => {
     try {
-        const queryVal = (req.query.q || req.query.query);
+        const queryVal = req.query.q ?? req.query.query;
         const userId = req.user?.userId;
-        if (!queryVal) {
+        if (typeof queryVal !== 'string' || !queryVal.trim()) {
             return res.status(400).json({ success: false, message: 'Search query is required.' });
         }
         if (!userId) {
             return res.status(401).json({ success: false, message: 'Unauthorized' });
         }
         const trimmedQuery = queryVal.trim();
-        // Find the user by Friend ID or exact match on name
+        const searchRegex = new RegExp(`^${escapeRegex(trimmedQuery)}$`, 'i');
+        // Search Friend ID, username, or email without case sensitivity.
         const user = await User_1.User.findOne({
             $or: [
-                { friendId: trimmedQuery },
-                { name: { $regex: new RegExp('^' + trimmedQuery + '$', 'i') } }
+                { friendId: searchRegex },
+                { name: searchRegex },
+                { email: searchRegex }
             ]
         }).select('name avatar friendId gameStats blockedUsers');
         if (!user) {

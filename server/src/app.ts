@@ -26,9 +26,6 @@ const corsOptions: cors.CorsOptions = {
   credentials: true
 };
 
-// 1. Establish database connection
-connectDB();
-
 // 2. Configure safety & parsing middlewares
 app.use(helmet({
   contentSecurityPolicy: config.NODE_ENV === 'production',
@@ -73,11 +70,16 @@ const socketService = new SocketService(server);
 
 // Start server listening
 const PORT = config.PORT;
-server.listen(PORT, () => {
-  console.log(`\n==============================================`);
-  console.log(`[Ludo Server] Server running in ${config.NODE_ENV} mode`);
-  console.log(`[Ludo Server] URL: http://localhost:${PORT}`);
-  console.log(`==============================================\n`);
+connectDB().then(() => {
+  server.listen(PORT, () => {
+    console.log(`\n==============================================`);
+    console.log(`[Ludo Server] Server running in ${config.NODE_ENV} mode`);
+    console.log(`[Ludo Server] URL: http://localhost:${PORT}`);
+    console.log(`==============================================\n`);
+  });
+}).catch(error => {
+  console.error('[Ludo Server] Startup failed:', error);
+  process.exit(1);
 });
 
 export { app, server, socketService };

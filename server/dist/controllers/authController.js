@@ -7,6 +7,7 @@ const Transaction_1 = require("../models/Transaction");
 const env_1 = require("../config/env");
 const security_1 = require("../utils/security");
 const emailService_1 = require("../services/emailService");
+const friendId_1 = require("../utils/friendId");
 /**
  * Register User
  */
@@ -39,9 +40,13 @@ const register = async (req, res) => {
         const otp = (0, security_1.generateOTP)();
         const otpExpiry = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes
         const hashedPassword = password ? await (0, security_1.hashPassword)(password) : undefined;
+        const friendId = await (0, friendId_1.generateUniqueFriendId)(async (candidate) => {
+            return Boolean(await User_1.User.exists({ friendId: candidate }));
+        });
         const user = new User_1.User({
             email: email.toLowerCase(),
             name: name || 'Ludo Player',
+            friendId,
             password: hashedPassword,
             otp,
             otpExpiry,
