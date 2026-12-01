@@ -41,13 +41,6 @@ if (!process.env.SMTP_USER || !process.env.SMTP_PASS) {
     console.warn('Emails will not be sent, but OTPs will still print to your terminal console for local testing.');
     console.warn('========================================================================\n');
 }
-const clientOrigins = [
-    ...(process.env.CLIENT_URL || 'http://localhost:5173')
-        .split(',')
-        .map(origin => origin.trim())
-        .filter(Boolean),
-    'https://antigravity-task-pearl.vercel.app'
-];
 const requiredEnv = [
     'JWT_SECRET',
     'JWT_REFRESH_SECRET',
@@ -63,7 +56,6 @@ for (const env of requiredEnv) {
 exports.config = {
     PORT: parseInt(process.env.PORT || '5000', 10),
     CLIENT_URL: process.env.CLIENT_URL || 'http://localhost:5173',
-    CLIENT_ORIGINS: [...new Set(clientOrigins)],
     MONGO_URI: process.env.MONGO_URI || 'mongodb://localhost:27017/ludo_game',
     JWT_SECRET: process.env.JWT_SECRET,
     JWT_REFRESH_SECRET: process.env.JWT_REFRESH_SECRET,

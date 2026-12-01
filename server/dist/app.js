@@ -28,6 +28,10 @@ const app = (0, express_1.default)();
 exports.app = app;
 const server = http_1.default.createServer(app);
 exports.server = server;
+const corsOptions = {
+    origin: true,
+    credentials: true
+};
 // 1. Establish database connection
 (0, db_1.connectDB)();
 // 2. Configure safety & parsing middlewares
@@ -35,11 +39,8 @@ app.use((0, helmet_1.default)({
     contentSecurityPolicy: env_1.config.NODE_ENV === 'production',
     crossOriginResourcePolicy: { policy: 'cross-origin' }
 }));
-app.use((0, cors_1.default)({
-    origin: env_1.config.CLIENT_ORIGINS,
-    credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'DELETE']
-}));
+app.options('*', (0, cors_1.default)(corsOptions));
+app.use((0, cors_1.default)(corsOptions));
 app.use(express_1.default.json({
     verify: (req, res, buf) => {
         req.rawBody = buf;

@@ -3,7 +3,6 @@ import { verifyAccessToken } from '../utils/security';
 import { User } from '../models/User';
 import { GameSession, IGameSession, IGamePlayer } from '../models/GameSession';
 import { GameRoom } from '../models/GameRoom';
-import { config } from '../config/env';
 import { Transaction } from '../models/Transaction';
 import { Friend } from '../models/Friend';
 import { executeTokenMove, hasValidMoves, isValidMove, mapStepToCommonTrack, isCellSafe } from '../utils/ludoEngine';
@@ -28,7 +27,7 @@ export class SocketService {
     SocketService.instance = this;
     this.io = new SocketServer(server, {
       cors: {
-        origin: config.CLIENT_ORIGINS,
+        origin: true,
         methods: ['GET', 'POST'],
         credentials: true
       }

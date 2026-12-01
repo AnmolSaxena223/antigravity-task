@@ -9,7 +9,6 @@ const security_1 = require("../utils/security");
 const User_1 = require("../models/User");
 const GameSession_1 = require("../models/GameSession");
 const GameRoom_1 = require("../models/GameRoom");
-const env_1 = require("../config/env");
 const Transaction_1 = require("../models/Transaction");
 const Friend_1 = require("../models/Friend");
 const ludoEngine_1 = require("../utils/ludoEngine");
@@ -27,7 +26,7 @@ class SocketService {
         SocketService.instance = this;
         this.io = new socket_io_1.Server(server, {
             cors: {
-                origin: env_1.config.CLIENT_ORIGINS,
+                origin: true,
                 methods: ['GET', 'POST'],
                 credentials: true
             }

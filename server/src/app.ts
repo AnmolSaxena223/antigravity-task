@@ -21,6 +21,10 @@ import path from 'path';
 // Setup Express application
 const app = express();
 const server = http.createServer(app);
+const corsOptions: cors.CorsOptions = {
+  origin: true,
+  credentials: true
+};
 
 // 1. Establish database connection
 connectDB();
@@ -31,11 +35,8 @@ app.use(helmet({
   crossOriginResourcePolicy: { policy: 'cross-origin' }
 }));
 
-app.use(cors({
-  origin: config.CLIENT_ORIGINS,
-  credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE']
-}));
+app.options('*', cors(corsOptions));
+app.use(cors(corsOptions));
 
 app.use(express.json({
   verify: (req: any, res, buf) => {
