@@ -28,7 +28,7 @@ export class SocketService {
     SocketService.instance = this;
     this.io = new SocketServer(server, {
       cors: {
-        origin: config.CLIENT_URL,
+        origin: config.CLIENT_ORIGINS,
         methods: ['GET', 'POST'],
         credentials: true
       }

@@ -36,7 +36,7 @@ app.use((0, helmet_1.default)({
     crossOriginResourcePolicy: { policy: 'cross-origin' }
 }));
 app.use((0, cors_1.default)({
-    origin: env_1.config.CLIENT_URL,
+    origin: env_1.config.CLIENT_ORIGINS,
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE']
 }));

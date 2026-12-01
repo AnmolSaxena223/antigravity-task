@@ -27,7 +27,7 @@ class SocketService {
         SocketService.instance = this;
         this.io = new socket_io_1.Server(server, {
             cors: {
-                origin: env_1.config.CLIENT_URL,
+                origin: env_1.config.CLIENT_ORIGINS,
                 methods: ['GET', 'POST'],
                 credentials: true
             }
