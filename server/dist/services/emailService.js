@@ -10,7 +10,7 @@ const smtpHost = process.env.SMTP_HOST || 'smtp-relay.brevo.com';
 const smtpPort = parseInt(process.env.SMTP_PORT || '587', 10);
 const smtpUser = process.env.SMTP_USER || '';
 const smtpPass = process.env.SMTP_PASS || '';
-const smtpFrom = process.env.SMTP_FROM || '"Ludo Master" <no-reply@ludomaster.com>';
+const smtpFrom = process.env.SMTP_FROM || '"Ludo Master" <saxenaanmol2003@gmail.com>';
 // Create transporter
 const transporter = nodemailer_1.default.createTransport({
     host: smtpHost,
