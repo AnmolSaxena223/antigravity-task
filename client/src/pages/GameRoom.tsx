@@ -26,12 +26,12 @@ interface GameRoomProps {
 }
 
 const CHAT_PRESETS = [
-  'Good Luck! 🎮',
-  'Nice Move! 👍',
-  'Aha! Capture! 💥',
-  'Oh No! 😭',
-  'Well Played! 🏆',
-  'Speed Up! ⏳'
+  'Good Luck!',
+  'Nice Move!',
+  'Aha! Capture!',
+  'Oh No!',
+  'Well Played!',
+  'Speed Up!'
 ];
 
 const GameRoom: React.FC<GameRoomProps> = ({ onNavigate }) => {
@@ -181,9 +181,9 @@ const GameRoom: React.FC<GameRoomProps> = ({ onNavigate }) => {
   const getTurnMessage = () => {
     if (currentGame.status === 'completed') {
       const isWinnerMe = currentGame.winner === user.id;
-      return isWinnerMe ? '🎉 CONGRATULATIONS! YOU WON!' : '😞 GAME OVER! OPPONENT WON';
+      return isWinnerMe ? 'CONGRATULATIONS! YOU WON!' : 'GAME OVER! OPPONENT WON';
     }
-    return isMyTurn ? "👉 IT'S YOUR TURN - ROLL DICE!" : `⌛ WAITING FOR OPPONENT...`;
+    return isMyTurn ? "IT'S YOUR TURN - ROLL DICE!" : 'WAITING FOR OPPONENT...';
   };
 
   return (
@@ -207,7 +207,7 @@ const GameRoom: React.FC<GameRoomProps> = ({ onNavigate }) => {
           
           <div className="glass-card px-4 py-1.5 flex items-center gap-2 text-xs font-extrabold border-indigo-500/20 text-indigo-500">
             <Trophy size={14} className="animate-bounce text-yellow-500" />
-            Prize Pool: ₹{currentGame.prizePool.toFixed(1)}
+            Prize Pool: {"\u20B9"}{currentGame.prizePool.toFixed(1)}
           </div>
 
           <button
@@ -416,7 +416,7 @@ const GameRoom: React.FC<GameRoomProps> = ({ onNavigate }) => {
                 <>
                   <span className="text-xs text-slate-300 block">Victory Chip Earned!</span>
                   <span className="text-4xl font-black block text-emerald-400 mt-2">
-                    +₹{currentGame.prizePool.toFixed(1)}
+                    +{"\u20B9"}{currentGame.prizePool.toFixed(1)}
                   </span>
                 </>
               ) : (
@@ -437,7 +437,7 @@ const GameRoom: React.FC<GameRoomProps> = ({ onNavigate }) => {
               </div>
               <div className="flex justify-between font-bold">
                 <span>Entry fee Stake:</span>
-                <span className="text-slate-200">₹{currentGame.entryFee} coins</span>
+                <span className="text-slate-200">{"\u20B9"}{currentGame.entryFee} coins</span>
               </div>
               <div className="flex justify-between items-center font-bold">
                 <span>Winner:</span>

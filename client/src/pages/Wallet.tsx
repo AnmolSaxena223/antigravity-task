@@ -97,7 +97,7 @@ const Wallet: React.FC<WalletProps> = ({ onNavigate }) => {
 
     const amt = parseFloat(depositAmount);
     if (!amt || amt < 10 || amt > 50000) {
-      return setStatusMsg({ type: 'error', text: 'Enter a valid amount between ₹10 and ₹50,000.' });
+      return setStatusMsg({ type: 'error', text: 'Enter a valid amount between \u20B910 and \u20B950,000.' });
     }
 
     setLoading(true);
@@ -282,21 +282,21 @@ const Wallet: React.FC<WalletProps> = ({ onNavigate }) => {
             <span className="text-[10px] font-bold tracking-widest text-indigo-400 uppercase">
               TOTAL AVAILABLE BALANCE
             </span>
-            <div className="text-4xl font-black mt-1">₹{combinedBalance.toFixed(2)}</div>
+            <div className="text-4xl font-black mt-1">{"\u20B9"}{combinedBalance.toFixed(2)}</div>
           </div>
 
           <div className="grid grid-cols-3 gap-3 pt-4 border-t border-white/10 text-center">
             <div>
               <span className="text-[9px] font-bold text-slate-400 block uppercase">Deposit</span>
-              <span className="text-base font-extrabold">₹{user.balance.deposit}</span>
+              <span className="text-base font-extrabold">{"\u20B9"}{user.balance.deposit}</span>
             </div>
             <div>
               <span className="text-[9px] font-bold text-emerald-400 block uppercase">Winnings</span>
-              <span className="text-base font-extrabold text-emerald-400">₹{user.balance.win}</span>
+              <span className="text-base font-extrabold text-emerald-400">{"\u20B9"}{user.balance.win}</span>
             </div>
             <div>
               <span className="text-[9px] font-bold text-indigo-400 block uppercase">Bonus</span>
-              <span className="text-base font-extrabold text-indigo-300">₹{user.balance.bonus}</span>
+              <span className="text-base font-extrabold text-indigo-300">{"\u20B9"}{user.balance.bonus}</span>
             </div>
           </div>
 
@@ -411,7 +411,7 @@ const Wallet: React.FC<WalletProps> = ({ onNavigate }) => {
 
                 <div className="text-right shrink-0">
                   <span className={`text-base font-black block ${isDebit ? 'text-rose-500' : 'text-emerald-600 dark:text-emerald-400'}`}>
-                    {isDebit ? '-' : '+'}₹{tx.amount}
+                    {isDebit ? '-' : '+'}{"\u20B9"}{tx.amount}
                   </span>
                   <span className={`text-[8px] font-black px-1.5 py-0.5 rounded-full uppercase tracking-wider mt-1 inline-block ${getTxStatusBadge(tx.status)}`}>
                     {tx.status}
@@ -437,7 +437,7 @@ const Wallet: React.FC<WalletProps> = ({ onNavigate }) => {
                 <label className="text-[10px] font-extrabold text-slate-550 dark:text-slate-400">AMOUNT (INR)</label>
                 <input
                   type="number"
-                  placeholder="Enter amount (₹10 - ₹50,000)"
+                  placeholder={"Enter amount (\u20B910 - \u20B950,000)"}
                   value={depositAmount}
                   onChange={(e) => setDepositAmount(e.target.value)}
                   className="w-full glass-input text-slate-900 dark:text-slate-100 placeholder-slate-400"
@@ -476,15 +476,15 @@ const Wallet: React.FC<WalletProps> = ({ onNavigate }) => {
               Withdraw Winnings Cash
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mb-4 font-semibold">
-              Withdraw limit from winnings wallet: ₹{user.balance.win}. Minimum ₹100.
+              Withdraw limit from winnings wallet: {"\u20B9"}{user.balance.win}. Minimum {"\u20B9"}100.
             </p>
             
             <form onSubmit={handleWithdrawalSubmit} className="space-y-4">
               <div className="flex flex-col gap-1">
-                <label className="text-[10px] font-extrabold text-slate-550 dark:text-slate-400">WITHDRAW AMOUNT (₹)</label>
+                <label className="text-[10px] font-extrabold text-slate-550 dark:text-slate-400">WITHDRAW AMOUNT ({"\u20B9"})</label>
                 <input
                   type="number"
-                  placeholder="Minimum ₹100"
+                  placeholder={"Minimum \u20B9100"}
                   value={withdrawAmount}
                   onChange={(e) => setWithdrawAmount(e.target.value)}
                   className="w-full glass-input text-slate-900 dark:text-slate-100 placeholder-slate-400 text-sm"

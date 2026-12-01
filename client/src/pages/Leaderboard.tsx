@@ -127,7 +127,7 @@ const Leaderboard: React.FC<LeaderboardProps> = ({ onNavigate }) => {
                   {item.wins} Wins
                 </span>
                 <span className="text-[9px] text-slate-800 dark:text-slate-500 font-bold block">
-                  Stake Prize Won: ₹{item.prizeMoney}
+                  Stake Prize Won: {"\u20B9"}{item.prizeMoney}
                 </span>
               </div>
             </div>

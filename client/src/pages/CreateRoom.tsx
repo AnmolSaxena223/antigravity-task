@@ -143,7 +143,7 @@ const CreateRoom: React.FC<CreateRoomProps> = ({ data, onNavigate }) => {
                         }
                       `}
                     >
-                      {fee === 0 ? 'FREE' : `₹${fee}`}
+                      {fee === 0 ? 'FREE' : `\u20B9${fee}`}
                     </button>
                   );
                 })}
@@ -154,11 +154,11 @@ const CreateRoom: React.FC<CreateRoomProps> = ({ data, onNavigate }) => {
             <div className="p-4 rounded-xl bg-white/5 border border-white/10 space-y-2 text-xs font-semibold text-slate-800 dark:text-slate-400">
               <div className="flex justify-between">
                 <span>Committed Entry Stake:</span>
-                <span className="dark:text-white">₹{selectedFee}</span>
+                <span className="dark:text-white">{"\u20B9"}{selectedFee}</span>
               </div>
               <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-extrabold">
                 <span>Winning Prize Pool (1.8x):</span>
-                <span>₹{(selectedFee * 2 * 0.9).toFixed(1)}</span>
+                <span>{"\u20B9"}{(selectedFee * 2 * 0.9).toFixed(1)}</span>
               </div>
               <div className="text-[10px] text-slate-700 dark:text-slate-500 italic pt-1 border-t border-white/10 text-center leading-relaxed">
                 * Realtime matchmaking charges 10% platform commission on completed game prize pools. Auto-kick rules apply to inactive players.
@@ -254,12 +254,12 @@ const CreateRoom: React.FC<CreateRoomProps> = ({ data, onNavigate }) => {
 
             <div className="space-y-1.5">
               <h3 className="text-lg font-black tracking-wide text-white">SEARCHING ONLINE OPPONENT</h3>
-              <p className="text-xs text-slate-400">Stake amount: ₹{matchmakingFee}. Searching suitable skills match...</p>
+              <p className="text-xs text-slate-400">Stake amount: {"\u20B9"}{matchmakingFee}. Searching suitable skills match...</p>
             </div>
 
             <div className="p-3.5 bg-white/5 rounded-xl border border-white/10 text-xs font-semibold text-slate-400 flex items-center justify-center gap-1.5 animate-pulse-slow">
               <Trophy size={14} className="text-yellow-500" />
-              Prize money: ₹{((matchmakingFee || 0) * 2 * 0.9).toFixed(1)} coins
+              Prize money: {"\u20B9"}{((matchmakingFee || 0) * 2 * 0.9).toFixed(1)} coins
             </div>
 
             <button

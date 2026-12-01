@@ -235,18 +235,18 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onNavigate }) => {
               <span className="text-[10px] font-bold text-slate-850 dark:text-slate-400 block uppercase">Admin Comm Revenue</span>
               <span className="text-2xl font-black block mt-1 text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
                 <DollarSign size={18} />
-                ₹{stats.platformRevenue.toFixed(1)}
+                {"\u20B9"}{stats.platformRevenue.toFixed(1)}
               </span>
             </GlassCard>
 
             <GlassCard className="p-4 bg-white/5 dark:bg-black/20 border-white/10">
               <span className="text-[10px] font-bold text-slate-850 dark:text-slate-400 block uppercase">Total Deposits</span>
-              <span className="text-xl font-extrabold block mt-1 text-slate-900 dark:text-white">₹{stats.totalDeposits}</span>
+              <span className="text-xl font-extrabold block mt-1 text-slate-900 dark:text-white">{"\u20B9"}{stats.totalDeposits}</span>
             </GlassCard>
 
             <GlassCard className="p-4 bg-white/5 dark:bg-black/20 border-white/10">
               <span className="text-[10px] font-bold text-slate-850 dark:text-slate-400 block uppercase">Total Payouts</span>
-              <span className="text-xl font-extrabold block mt-1 text-slate-900 dark:text-white">₹{stats.totalWithdrawals}</span>
+              <span className="text-xl font-extrabold block mt-1 text-slate-900 dark:text-white">{"\u20B9"}{stats.totalWithdrawals}</span>
             </GlassCard>
 
             <GlassCard className="p-4 bg-white/5 dark:bg-black/20 border-white/10 col-span-2">
@@ -266,7 +266,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onNavigate }) => {
                 <div>
                   <span className="text-xs sm:text-sm font-extrabold block dark:text-slate-200">{u.name} (Phone: {u.phone})</span>
                   <span className="text-[10px] text-slate-850 dark:text-slate-45px block mt-0.5 uppercase">
-                    Balance: Dep: ₹{u.balance.deposit} | Win: ₹{u.balance.win} | Bonus: ₹{u.balance.bonus}
+                    Balance: Dep: {"\u20B9"}{u.balance.deposit} | Win: {"\u20B9"}{u.balance.win} | Bonus: {"\u20B9"}{u.balance.bonus}
                   </span>
                   <span className="text-[9px] text-slate-800 dark:text-slate-500 block font-semibold mt-0.5">
                     Stats: Played: {u.gameStats.played} | Won: {u.gameStats.won} | Lost: {u.gameStats.lost}
@@ -315,7 +315,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onNavigate }) => {
                         User: {w.userId?.name || 'Unknown'} (Phone: {w.userId?.phone || 'Unknown'})
                       </span>
                       <span className="text-[10px] text-slate-800 dark:text-slate-500 font-bold block mt-0.5">
-                        Claim amount: <b className="text-rose-500 font-black text-sm">₹{w.amount}</b> | Status: <b className="text-indigo-500">{w.status}</b>
+                        Claim amount: <b className="text-rose-500 font-black text-sm">{"\u20B9"}{w.amount}</b> | Status: <b className="text-indigo-500">{w.status}</b>
                       </span>
                     </div>
                     {w.status === 'pending' && (
@@ -355,7 +355,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onNavigate }) => {
               games.map((g) => (
                 <GlassCard key={g._id} className="p-4 bg-white/5 dark:bg-black/20 border-white/10 flex flex-col justify-between gap-3 text-xs leading-normal">
                   <div className="flex justify-between border-b border-white/5 pb-2">
-                    <span className="font-extrabold dark:text-slate-200">Room: {g.roomId} | Fee: ₹{g.entryFee} coins</span>
+                    <span className="font-extrabold dark:text-slate-200">Room: {g.roomId} | Fee: {"\u20B9"}{g.entryFee} coins</span>
                     <span className={`font-black uppercase px-2 py-0.5 rounded ${g.status === 'completed' ? 'text-emerald-500 bg-emerald-500/10' : 'text-slate-500'}`}>
                       {g.status}
                     </span>

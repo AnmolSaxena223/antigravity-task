@@ -341,7 +341,7 @@ const FriendsPanel: React.FC<FriendsPanelProps> = ({ onClose, onNavigate }) => {
   // Share Message Builder
   const friendIdCode = currentUser?.friendId || 'FR-000000';
   const referralLink = `${window.location.origin}/register?ref=${friendIdCode}`;
-  const shareMessage = `🎲 Join me on Antigravity Ludo!\n\nPlay Real Money Ludo with me.\n\nJoin using my invite link:\n${referralLink}`;
+  const shareMessage = `Join me on Antigravity Ludo!\n\nPlay Real Money Ludo with me.\n\nJoin using my invite link:\n${referralLink}`;
 
   const copyInviteLink = () => {
     audioSynth.playClick();

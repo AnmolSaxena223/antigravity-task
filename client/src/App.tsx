@@ -76,7 +76,7 @@ const App: React.FC = () => {
     const handleFriendRequest = (data: { requestId: string; sender: { name: string } }) => {
       addNotification({
         type: 'friend_request',
-        title: '👥 Friend Request',
+        title: 'Friend Request',
         message: `${data.sender.name} wants to be friends!`,
         data: { requestId: data.requestId }
       });
@@ -85,8 +85,8 @@ const App: React.FC = () => {
     const handleRoomInvite = (data: { inviteId: string; roomId: string; entryFee: number; inviter: { name: string } }) => {
       addNotification({
         type: 'invite',
-        title: '🎲 Game Invitation',
-        message: `${data.inviter.name} invited you to play! (Stake: ₹${data.entryFee})`,
+        title: 'Game Invitation',
+        message: `${data.inviter.name} invited you to play! (Stake: \u20B9${data.entryFee})`,
         data: { roomId: data.roomId, inviteId: data.inviteId }
       });
     };
@@ -94,7 +94,7 @@ const App: React.FC = () => {
     const handleFriendOnlineStatus = (data: { userId: string; name: string }) => {
       addNotification({
         type: 'online',
-        title: '⚡ Friend Online',
+        title: 'Friend Online',
         message: `${data.name} is now online.`
       });
     };
@@ -102,7 +102,7 @@ const App: React.FC = () => {
     const handleGameStartedNotif = (gameSession: any) => {
       addNotification({
         type: 'match_started',
-        title: '🏆 Match Started!',
+        title: 'Match Started!',
         message: `Ludo match room ${gameSession.roomId} has begun!`
       });
     };

@@ -1,4 +1,5 @@
 import React from 'react';
+import { Star } from 'lucide-react';
 import { GamePlayer, PlayerToken } from '../store/gameSlice';
 import audioSynth from '../utils/audio';
 
@@ -254,7 +255,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
               >
                 {/* Safe Star icon indicator */}
                 {isGridCellSafe(row, col) && (
-                  <span className="text-[10px] sm:text-xs opacity-40 font-bold dark:text-white text-slate-800">⭐</span>
+                  <Star size={10} className="opacity-40 dark:text-white text-slate-800" />
                 )}
               </div>
             );

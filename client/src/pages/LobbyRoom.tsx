@@ -74,7 +74,7 @@ const LobbyRoom: React.FC<LobbyRoomProps> = ({ data, onNavigate }) => {
   // Build Share Items
   const localURL = window.location.origin; // e.g. http://localhost:5173
   const inviteLink = `${localURL}/room/${roomId}`;
-  const shareMessage = `🎲 Join my Ludo Match!\n\nPlay Real Money Ludo with me.\n\nJoin using my invite link:\n${inviteLink}`;
+  const shareMessage = `Join my Ludo Match!\n\nPlay Real Money Ludo with me.\n\nJoin using my invite link:\n${inviteLink}`;
 
   // Fetch Lobby Details
   const fetchLobby = async (join = false) => {
@@ -340,7 +340,7 @@ const LobbyRoom: React.FC<LobbyRoomProps> = ({ data, onNavigate }) => {
             <div>
               <h2 className="text-lg font-extrabold tracking-wide">Waiting Lounge</h2>
               <span className="text-[10px] text-indigo-400 font-bold uppercase tracking-wider block">
-                Stake: ₹{lobby.entryFee} coins &bull; {maxCap} Players
+                Stake: {"\u20B9"}{lobby.entryFee} coins &bull; {maxCap} Players
               </span>
             </div>
           </div>

@@ -166,7 +166,7 @@ const OtpVerification: React.FC<OtpVerificationProps> = ({ data, onNavigate }) =
 
         {/* Console OTP hint warning to ease local check */}
         <div className="mb-5 p-3 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-xs text-indigo-600 dark:text-indigo-400 text-center font-bold">
-          💡 For local testing, check your terminal console where the OTP is printed!
+          For local testing, check your terminal console where the OTP is printed!
         </div>
 
         {/* Display validation error */}
@@ -234,7 +234,7 @@ const OtpVerification: React.FC<OtpVerificationProps> = ({ data, onNavigate }) =
             onClick={() => { audioSynth.playClick(); onNavigate('login'); }}
             className="text-slate-800 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white text-xs hover:underline mt-2"
           >
-            ← Back to Login
+            &larr; Back to Login
           </button>
         </div>
 

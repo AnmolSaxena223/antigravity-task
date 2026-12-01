@@ -155,15 +155,15 @@ const Home: React.FC<HomeProps> = ({ onNavigate }) => {
             </span>
             <div className="flex items-baseline gap-1">
               <span className="text-3xl font-black text-slate-900 dark:text-white">
-                ₹{combinedBalance.toFixed(2)}
+                {"\u20B9"}{combinedBalance.toFixed(2)}
               </span>
               <span className="text-xs text-slate-800 dark:text-slate-400 font-bold">INR</span>
             </div>
             {/* Wallet breakdowns */}
             <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-[11px] font-semibold text-slate-800 dark:text-slate-400">
-              <span>Dep: <b className="text-slate-900 dark:text-white">₹{user.balance.deposit}</b></span>
-              <span>Win: <b className="text-emerald-600 dark:text-emerald-400">₹{user.balance.win}</b></span>
-              <span>Bonus: <b className="text-indigo-600 dark:text-indigo-400">₹{user.balance.bonus}</b></span>
+              <span>Dep: <b className="text-slate-900 dark:text-white">{"\u20B9"}{user.balance.deposit}</b></span>
+              <span>Win: <b className="text-emerald-600 dark:text-emerald-400">{"\u20B9"}{user.balance.win}</b></span>
+              <span>Bonus: <b className="text-indigo-600 dark:text-indigo-400">{"\u20B9"}{user.balance.bonus}</b></span>
             </div>
           </div>
           
@@ -277,15 +277,15 @@ const Home: React.FC<HomeProps> = ({ onNavigate }) => {
           <button onClick={() => { audioSynth.playClick(); onNavigate('settings'); }} className="hover:text-indigo-500 flex items-center gap-1">
             <Settings size={14} /> Settings
           </button>
-          <span>•</span>
+          <span>&bull;</span>
           <button onClick={() => { audioSynth.playClick(); onNavigate('support'); }} className="hover:text-indigo-500 flex items-center gap-1">
             <HelpCircle size={14} /> Help Support
           </button>
-          <span>•</span>
+          <span>&bull;</span>
           <button onClick={() => { audioSynth.playClick(); onNavigate('privacy-policy'); }} className="hover:text-indigo-500">
             Privacy Policy
           </button>
-          <span>•</span>
+          <span>&bull;</span>
           <button onClick={() => { audioSynth.playClick(); onNavigate('terms-conditions'); }} className="hover:text-indigo-500">
             Terms
           </button>

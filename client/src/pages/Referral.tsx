@@ -64,9 +64,9 @@ const Referral: React.FC<ReferralProps> = ({ onNavigate }) => {
             <Gift size={32} />
           </div>
           <div>
-            <h3 className="text-lg font-black dark:text-white">GET ₹30 BONUS COINS</h3>
+            <h3 className="text-lg font-black dark:text-white">GET {"\u20B9"}30 BONUS COINS</h3>
             <p className="text-xs text-slate-850 dark:text-slate-400 mt-1 max-w-xs mx-auto">
-              Invite friends to the Arena. You get ₹30 and they get ₹20 instantly upon verified OTP registration!
+              Invite friends to the Arena. You get {"\u20B9"}30 and they get {"\u20B9"}20 instantly upon verified OTP registration!
             </p>
           </div>
         </GlassCard>
