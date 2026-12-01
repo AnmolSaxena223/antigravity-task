@@ -8,9 +8,9 @@ const User_1 = require("../models/User");
 const GameRoom_1 = require("../models/GameRoom");
 const RoomInvite_1 = require("../models/RoomInvite");
 const GameInvite_1 = require("../models/GameInvite");
-const GameSession_1 = require("../models/GameSession");
 const Transaction_1 = require("../models/Transaction");
 const socketService_1 = require("../services/socketService");
+const privateMatchService_1 = require("../services/privateMatchService");
 const botService_1 = require("../services/botService");
 const crypto_1 = __importDefault(require("crypto"));
 /**
@@ -556,90 +556,25 @@ exports.addBot = addBot;
  * Start Match (Host only)
  */
 const startMatch = async (req, res) => {
+    const { roomId } = req.body;
+    const hostId = req.user?.userId;
+    if (!roomId) {
+        return res.status(400).json({ success: false, message: 'Room ID is required.' });
+    }
+    if (!hostId) {
+        return res.status(401).json({ success: false, message: 'Unauthorized.' });
+    }
     try {
-        const { roomId } = req.body;
-        const hostId = req.user?.userId;
-        if (!roomId) {
-            return res.status(400).json({ success: false, message: 'Room ID is required.' });
-        }
-        const room = await GameRoom_1.GameRoom.findOne({ roomId, status: 'waiting' });
-        if (!room) {
-            return res.status(444).json({ success: false, message: 'Room not found.' });
-        }
-        if (room.hostId.toString() !== hostId) {
-            return res.status(403).json({ success: false, message: 'Only the room host can start the match.' });
-        }
-        if (room.players.length < 2) {
-            return res.status(400).json({ success: false, message: 'Need at least 2 players to start a match.' });
-        }
-        if (!room.players.every(player => player.isReady)) {
-            return res.status(400).json({ success: false, message: 'All players must be ready before starting the match.' });
-        }
-        // Initialize Game Session in active status
-        const entryFee = room.entryFee;
-        const playersCount = room.players.length;
-        const prizePool = entryFee * playersCount * 0.9; // 10% Platform fee
-        // Prepare active game players format
-        const gamePlayers = room.players.map((p, idx) => {
-            // Map colors to valid color structures in GameSession.ts
-            const colors = ['red', 'green', 'yellow', 'blue'];
-            return {
-                userId: p.userId,
-                name: p.name,
-                avatar: p.avatar,
-                color: p.color,
-                isBot: p.isBot === true,
-                isReady: true,
-                isDisconnected: false,
-                skipCount: 0,
-                tokens: [
-                    { id: 0, position: -1, isSafe: true },
-                    { id: 1, position: -1, isSafe: true },
-                    { id: 2, position: -1, isSafe: true },
-                    { id: 3, position: -1, isSafe: true }
-                ]
-            };
-        });
-        const newGame = new GameSession_1.GameSession({
-            roomId: room.roomId,
-            status: 'active',
-            entryFee,
-            prizePool,
-            isPrivate: true,
-            players: gamePlayers,
-            turn: room.players[0].userId, // Host starts turn
-            turnIndex: 0,
-            hasRolled: false
-        });
-        await newGame.save();
-        // Mark lobby GameRoom as active
-        room.status = 'active';
-        room.gameSessionId = newGame._id;
-        await room.save();
-        // Broadcast match start to all sockets in this room
+        const newGame = await (0, privateMatchService_1.startPrivateMatch)(roomId, hostId);
+        const payload = (0, privateMatchService_1.buildPrivateGamePayload)(newGame);
         const io = global.socketIO;
-        if (io) {
-            // Emit socket service game sync payload representation
-            const gamePayload = {
-                roomId: newGame.roomId,
-                status: newGame.status,
-                entryFee: newGame.entryFee,
-                prizePool: newGame.prizePool,
-                players: newGame.players,
-                turn: newGame.turn,
-                turnIndex: newGame.turnIndex,
-                hasRolled: newGame.hasRolled,
-                rollHistory: newGame.rollHistory,
-                moveHistory: newGame.moveHistory,
-                isPrivate: newGame.isPrivate
-            };
-            io.to(room.roomId).emit('game:started', gamePayload);
-        }
-        await socketService_1.SocketService.instance?.startGame(room.roomId);
+        io?.to(roomId).emit('match_started', payload);
+        io?.to(roomId).emit('game:started', payload);
+        await socketService_1.SocketService.instance?.startGame(roomId);
         return res.status(200).json({ success: true, gameSession: newGame });
     }
     catch (error) {
-        return res.status(500).json({ success: false, message: error.message });
+        return res.status(error.statusCode || 500).json({ success: false, message: error.message });
     }
 };
 exports.startMatch = startMatch;

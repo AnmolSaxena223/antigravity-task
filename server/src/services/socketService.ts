@@ -7,6 +7,7 @@ import { Transaction } from '../models/Transaction';
 import { Friend } from '../models/Friend';
 import { executeTokenMove, hasValidMoves, isValidMove, mapStepToCommonTrack, isCellSafe, HOME_POSITION, isTokenHome } from '../utils/ludoEngine';
 import { getOrCreateAiBot } from './botService';
+import { buildPrivateGamePayload, PrivateMatchError, startPrivateMatch } from './privateMatchService';
 import crypto from 'crypto';
 import { Types } from 'mongoose';
 
@@ -43,6 +44,78 @@ export class SocketService {
 
   public startGame(roomId: string) {
     return this.startTurnTimers(roomId);
+  }
+
+  private async handleLobbyReady(
+    socket: Socket,
+    userId: string,
+    data: { roomId: string; isReady: boolean }
+  ) {
+    try {
+      if (!data?.roomId || typeof data.isReady !== 'boolean') {
+        socket.emit('room:error', 'Room ID and ready state are required.');
+        return;
+      }
+
+      const room = await GameRoom.findOne({ roomId: data.roomId, status: 'waiting' });
+      if (!room) {
+        socket.emit('room:error', 'Waiting room not found.');
+        return;
+      }
+
+      const player = room.players.find(candidate => candidate.userId.toString() === userId);
+      if (!player) {
+        socket.emit('room:error', 'You are not a member of this room.');
+        return;
+      }
+      if (room.hostId.toString() === userId && !data.isReady) {
+        socket.emit('room:error', 'Host must remain ready.');
+        return;
+      }
+
+      player.isReady = room.hostId.toString() === userId || data.isReady;
+      await room.save();
+      this.io.to(room.roomId).emit('room:ready', {
+        userId,
+        isReady: player.isReady,
+        players: room.players
+      });
+
+      if (room.players.length >= room.maxPlayers && room.players.every(candidate => candidate.isReady)) {
+        await this.startPrivateRoomMatch(room.roomId, room.hostId.toString(), socket, true);
+      }
+    } catch (error) {
+      console.error('[Private Room] Ready update failed:', error);
+      socket.emit('room:error', 'Failed to update ready state.');
+    }
+  }
+
+  private async handleStartPrivateMatch(socket: Socket, userId: string, roomId: string) {
+    if (!roomId) {
+      socket.emit('room:error', 'Room ID is required.');
+      return;
+    }
+    await this.startPrivateRoomMatch(roomId, userId, socket);
+  }
+
+  private async startPrivateRoomMatch(
+    roomId: string,
+    hostId: string,
+    socket: Socket,
+    requireAllReady = false
+  ) {
+    try {
+      const game = await startPrivateMatch(roomId, hostId, requireAllReady);
+      const payload = buildPrivateGamePayload(game);
+      this.io.to(roomId).emit('match_started', payload);
+      this.io.to(roomId).emit('game:started', payload);
+      await this.startTurnTimers(roomId);
+    } catch (error) {
+      if (!(error instanceof PrivateMatchError)) {
+        console.error('[Private Room] Failed to start match:', error);
+      }
+      socket.emit('room:error', error instanceof Error ? error.message : 'Failed to start match.');
+    }
   }
 
   /**
@@ -146,6 +219,15 @@ export class SocketService {
           socket.emit('room:error', 'Failed to join the lobby channel.');
         }
       });
+      socket.on('room:toggle_ready', (data: { roomId: string; isReady: boolean }) =>
+        this.handleLobbyReady(socket, userId, data)
+      );
+      socket.on('start_game', (data: { roomId: string }) =>
+        this.handleStartPrivateMatch(socket, userId, data?.roomId)
+      );
+      socket.on('room:start_game', (data: { roomId: string }) =>
+        this.handleStartPrivateMatch(socket, userId, data?.roomId)
+      );
 
       // Game mechanics
       socket.on('game:roll', () => this.handleDiceRoll(socket, userId));

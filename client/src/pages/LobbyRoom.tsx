@@ -71,6 +71,7 @@ const LobbyRoom: React.FC<LobbyRoomProps> = ({ data, onNavigate }) => {
   const [showQrModal, setShowQrModal] = useState(false);
   const [addingBot, setAddingBot] = useState(false);
   const [botError, setBotError] = useState<string | null>(null);
+  const [socketError, setSocketError] = useState<string | null>(null);
 
   const roomId = data?.roomId;
   const isHost = lobby?.hostId === currentUser?._id;
@@ -152,6 +153,10 @@ const LobbyRoom: React.FC<LobbyRoomProps> = ({ data, onNavigate }) => {
       refreshDetails();
     };
 
+    const handleRoomError = (message: string) => {
+      setSocketError(message);
+    };
+
     const handleHostTransferred = (payload: { newHostId: string }) => {
       setLobby(prev => prev ? { ...prev, hostId: payload.newHostId } : null);
       refreshDetails();
@@ -170,6 +175,7 @@ const LobbyRoom: React.FC<LobbyRoomProps> = ({ data, onNavigate }) => {
     socketClient.on('room:left', handleRoomLeft);
     socketClient.on('room:kicked', handleRoomKicked);
     socketClient.on('room:ready', handleRoomReady);
+    socketClient.on('room:error', handleRoomError);
     socketClient.on('room:host_transferred', handleHostTransferred);
     socketClient.on('invite:declined', handleInviteDeclined);
     socketClient.on('game:started', handleGameStarted);
@@ -179,6 +185,7 @@ const LobbyRoom: React.FC<LobbyRoomProps> = ({ data, onNavigate }) => {
       socketClient.off('room:left', handleRoomLeft);
       socketClient.off('room:kicked', handleRoomKicked);
       socketClient.off('room:ready', handleRoomReady);
+      socketClient.off('room:error', handleRoomError);
       socketClient.off('room:host_transferred', handleHostTransferred);
       socketClient.off('invite:declined', handleInviteDeclined);
       socketClient.off('game:started', handleGameStarted);
@@ -203,38 +210,18 @@ const LobbyRoom: React.FC<LobbyRoomProps> = ({ data, onNavigate }) => {
   const handleToggleReady = async () => {
     if (!lobby || isHost) return;
     audioSynth.playClick();
+    setSocketError(null);
 
     const currentPlayer = lobby.players.find(p => p.userId === currentUser?._id);
     const nextReadyState = !currentPlayer?.isReady;
-
-    try {
-      const res = await apiRequest('/room/toggle-ready', {
-        method: 'POST',
-        body: JSON.stringify({ roomId, isReady: nextReadyState })
-      });
-      if (res.success && res.room) {
-        setLobby(res.room);
-      }
-    } catch (err) {
-      console.error('Error toggling ready status:', err);
-    }
+    socketClient.emit('room:toggle_ready', { roomId, isReady: nextReadyState });
   };
 
   const handleStartGame = async () => {
-    if (!isHost) return;
+    if (!isHost || !lobby || lobby.players.length < 2) return;
     audioSynth.playClick();
-
-    try {
-      const res = await apiRequest('/room/start-match', {
-        method: 'POST',
-        body: JSON.stringify({ roomId })
-      });
-      if (!res.success) {
-        alert(res.message || 'Failed to start match.');
-      }
-    } catch (err) {
-      console.error(err);
-    }
+    setSocketError(null);
+    socketClient.emit('start_game', { roomId });
   };
 
   const handleAddBot = async () => {
@@ -616,6 +603,9 @@ const LobbyRoom: React.FC<LobbyRoomProps> = ({ data, onNavigate }) => {
 
       {/* Primary Actions Panel */}
       <div className="mt-8 space-y-3">
+        {socketError && (
+          <p className="text-xs text-red-400 text-center" role="alert">{socketError}</p>
+        )}
         {isHost ? (
           <div className="space-y-2">
             {botError && (
@@ -629,22 +619,22 @@ const LobbyRoom: React.FC<LobbyRoomProps> = ({ data, onNavigate }) => {
               <Bot size={15} />
               {addingBot ? 'Adding AI Bot...' : lobby.players.length >= maxCap ? 'Lobby Full' : botCount > 0 ? 'Add Another AI Bot' : 'Add AI Bot'}
             </button>
-            <button
-              onClick={handleStartGame}
-              disabled={!allReady}
-              className={`w-full py-4 rounded-xl text-sm font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-lg active:scale-98
-                ${allReady
-                  ? 'bg-gradient-to-tr from-indigo-500 to-purple-600 text-white hover:from-indigo-400 hover:to-purple-500 shadow-indigo-600/35 border-t border-white/20'
-                  : 'bg-white/5 text-slate-500 border border-white/5 cursor-not-allowed'
-                }
-              `}
-            >
-              <Play size={16} className={allReady ? 'fill-current' : ''} />
-              Start Match Lounge
-            </button>
-            {!allReady && (
+            {lobby.players.length >= 2 ? (
+              <button
+                onClick={handleStartGame}
+                className="w-full py-4 rounded-xl text-sm font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-lg active:scale-98 bg-gradient-to-tr from-emerald-500 to-green-600 text-white hover:from-emerald-400 hover:to-green-500 shadow-emerald-600/35 border-t border-white/20"
+              >
+                <Play size={16} className="fill-current" />
+                START MATCH NOW
+              </button>
+            ) : (
               <span className="text-[10px] text-amber-500 font-bold tracking-wide uppercase text-center block animate-pulse">
-                * Match requires at least 2 players, and all joined players must be Ready.
+                Waiting for at least 2 players to start.
+              </span>
+            )}
+            {allReady && lobby.players.length < maxCap && (
+              <span className="text-[10px] text-emerald-400 font-bold tracking-wide uppercase text-center block">
+                Players are ready. Waiting for the remaining slots.
               </span>
             )}
           </div>

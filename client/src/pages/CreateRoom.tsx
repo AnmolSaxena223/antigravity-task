@@ -22,6 +22,7 @@ const CreateRoom: React.FC<CreateRoomProps> = ({ data, onNavigate }) => {
 
   const isPrivate = data?.mode === 'private';
   const [selectedFee, setSelectedFee] = useState(50);
+  const [maxPlayers, setMaxPlayers] = useState(2);
   const [copied, setCopied] = useState(false);
   const [creatingRoom, setCreatingRoom] = useState(false);
 
@@ -51,7 +52,7 @@ const CreateRoom: React.FC<CreateRoomProps> = ({ data, onNavigate }) => {
       try {
         const response = await apiRequest('/room/create', {
           method: 'POST',
-          body: JSON.stringify({ entryFee: selectedFee, maxPlayers: 4 })
+          body: JSON.stringify({ entryFee: selectedFee, maxPlayers })
         });
         if (!response.success || !response.room?.roomId) {
           dispatch(setGameError(response.message || 'Failed to create private room.'));
@@ -165,6 +166,32 @@ const CreateRoom: React.FC<CreateRoomProps> = ({ data, onNavigate }) => {
                 })}
               </div>
             </div>
+
+            {isPrivate && (
+              <div className="space-y-3">
+                <span className="text-[10px] font-bold text-slate-850 dark:text-slate-400 tracking-wider uppercase block text-center">
+                  PLAYER COUNT
+                </span>
+                <div className="grid grid-cols-3 gap-2">
+                  {[2, 3, 4].map((count) => (
+                    <button
+                      key={count}
+                      type="button"
+                      aria-pressed={maxPlayers === count}
+                      onClick={() => { audioSynth.playClick(); setMaxPlayers(count); }}
+                      className={`py-3 rounded-xl font-extrabold text-xs border transition-all duration-300
+                        ${maxPlayers === count
+                          ? 'bg-gradient-to-tr from-emerald-500 to-green-600 text-white border-emerald-400 shadow-md shadow-emerald-500/20'
+                          : 'bg-white/10 dark:bg-black/20 text-slate-800 dark:text-slate-300 border-white/10 dark:border-white/5 hover:bg-white/15'
+                        }
+                      `}
+                    >
+                      {count} Players
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Platform rules details */}
             <div className="p-4 rounded-xl bg-white/5 border border-white/10 space-y-2 text-xs font-semibold text-slate-800 dark:text-slate-400">
