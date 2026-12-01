@@ -1,6 +1,6 @@
 import { Response } from 'express';
 import { AuthenticatedRequest } from '../middleware/auth';
-import { User } from '../models/User';
+import { IUser, User } from '../models/User';
 import { Referral } from '../models/Referral';
 import { Transaction } from '../models/Transaction';
 import { config } from '../config/env';
@@ -15,6 +15,15 @@ import {
 } from '../utils/security';
 import { sendOTPEmail } from '../services/emailService';
 import { generateUniqueFriendId } from '../utils/friendId';
+
+const ensureFriendId = async (user: IUser): Promise<void> => {
+  if (user.friendId && user.friendId !== 'FR-000000') return;
+
+  user.friendId = await generateUniqueFriendId(async candidate => {
+    return Boolean(await User.exists({ friendId: candidate, _id: { $ne: user._id } }));
+  });
+  await user.save();
+};
 
 /**
  * Register User
@@ -228,6 +237,7 @@ export const verifyEmailOtp = async (req: AuthenticatedRequest, res: Response) =
         name: user.name,
         email: user.email,
         avatar: user.avatar,
+        friendId: user.friendId,
         balance: user.balance,
         referralCode: user.referralCode,
         referralsCount: user.referralsCount,
@@ -272,6 +282,8 @@ export const login = async (req: AuthenticatedRequest, res: Response) => {
       return res.status(400).json({ success: false, message: 'Invalid password.' });
     }
 
+    await ensureFriendId(user);
+
     // Generate JWTs
     const accessToken = generateAccessToken({ userId: user._id.toString(), role: user.role });
     const refreshToken = generateRefreshToken({ userId: user._id.toString() });
@@ -295,6 +307,7 @@ export const login = async (req: AuthenticatedRequest, res: Response) => {
         name: user.name,
         email: user.email,
         avatar: user.avatar,
+        friendId: user.friendId,
         balance: user.balance,
         referralCode: user.referralCode,
         referralsCount: user.referralsCount,
@@ -363,6 +376,8 @@ export const getProfile = async (req: AuthenticatedRequest, res: Response) => {
       return res.status(404).json({ success: false, message: 'User not found.' });
     }
 
+    await ensureFriendId(user);
+
     return res.status(200).json({
       success: true,
       user: {
@@ -370,6 +385,7 @@ export const getProfile = async (req: AuthenticatedRequest, res: Response) => {
         name: user.name,
         email: user.email,
         avatar: user.avatar,
+        friendId: user.friendId,
         balance: user.balance,
         referralCode: user.referralCode,
         referralsCount: user.referralsCount,
@@ -407,6 +423,7 @@ export const updateProfile = async (req: AuthenticatedRequest, res: Response) =>
         name: user.name,
         email: user.email,
         avatar: user.avatar,
+        friendId: user.friendId,
         balance: user.balance,
         referralCode: user.referralCode,
         referralsCount: user.referralsCount,

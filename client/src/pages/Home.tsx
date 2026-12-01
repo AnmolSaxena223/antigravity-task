@@ -32,11 +32,11 @@ const Home: React.FC<HomeProps> = ({ onNavigate }) => {
   // Friends Panel Visibility
   const [showFriends, setShowFriends] = useState(false);
 
-  // Initialize socket connection & fetch fresh profile on Home load
+  // Refresh the profile so legacy or missing Friend IDs are repaired and displayed.
   useEffect(() => {
     if (token) {
       const fetchProfile = async () => {
-        const response = await apiRequest('/auth/profile');
+        const response = await apiRequest('/auth/me');
         if (response.success && response.user) {
           dispatch(updateProfileSuccess(response.user));
         }
@@ -72,6 +72,8 @@ const Home: React.FC<HomeProps> = ({ onNavigate }) => {
 
   if (!user) return null;
 
+  const friendId = user.friendId && user.friendId !== 'FR-000000' ? user.friendId : undefined;
+
   // Combined balance representation
   const combinedBalance = user.balance.deposit + user.balance.win + user.balance.bonus;
 
@@ -101,14 +103,14 @@ const Home: React.FC<HomeProps> = ({ onNavigate }) => {
             </h3>
             <div className="flex items-center gap-1.5 mt-0.5">
               <span className="text-[9px] bg-indigo-500/20 text-indigo-500 dark:text-indigo-400 font-extrabold px-1.5 py-0.5 rounded-full uppercase">
-                ID: {user.friendId || 'FR-000000'}
+                ID: {friendId || 'Loading...'}
               </span>
-              {user.friendId && (
+              {friendId && (
                 <span
                   onClick={(e) => {
                     e.stopPropagation();
                     audioSynth.playClick();
-                    navigator.clipboard.writeText(user.friendId);
+                    navigator.clipboard.writeText(friendId);
                     alert('Friend ID copied to clipboard!');
                   }}
                   className="p-1 rounded bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition-all cursor-pointer"

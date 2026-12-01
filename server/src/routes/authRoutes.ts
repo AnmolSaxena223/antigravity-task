@@ -15,6 +15,7 @@ router.post('/refresh-token', authController.refreshToken);
 
 // Protected profile endpoints
 router.get('/profile', authenticateJWT as any, authController.getProfile as any);
+router.get('/me', authenticateJWT as any, authController.getProfile as any);
 router.put('/profile', authenticateJWT as any, authController.updateProfile as any);
 router.post('/logout', authenticateJWT as any, authController.logout as any);
 

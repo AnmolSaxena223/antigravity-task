@@ -8,6 +8,14 @@ const env_1 = require("../config/env");
 const security_1 = require("../utils/security");
 const emailService_1 = require("../services/emailService");
 const friendId_1 = require("../utils/friendId");
+const ensureFriendId = async (user) => {
+    if (user.friendId && user.friendId !== 'FR-000000')
+        return;
+    user.friendId = await (0, friendId_1.generateUniqueFriendId)(async (candidate) => {
+        return Boolean(await User_1.User.exists({ friendId: candidate, _id: { $ne: user._id } }));
+    });
+    await user.save();
+};
 /**
  * Register User
  */
@@ -197,6 +205,7 @@ const verifyEmailOtp = async (req, res) => {
                 name: user.name,
                 email: user.email,
                 avatar: user.avatar,
+                friendId: user.friendId,
                 balance: user.balance,
                 referralCode: user.referralCode,
                 referralsCount: user.referralsCount,
@@ -236,6 +245,7 @@ const login = async (req, res) => {
         if (!isMatch) {
             return res.status(400).json({ success: false, message: 'Invalid password.' });
         }
+        await ensureFriendId(user);
         // Generate JWTs
         const accessToken = (0, security_1.generateAccessToken)({ userId: user._id.toString(), role: user.role });
         const refreshToken = (0, security_1.generateRefreshToken)({ userId: user._id.toString() });
@@ -256,6 +266,7 @@ const login = async (req, res) => {
                 name: user.name,
                 email: user.email,
                 avatar: user.avatar,
+                friendId: user.friendId,
                 balance: user.balance,
                 referralCode: user.referralCode,
                 referralsCount: user.referralsCount,
@@ -318,6 +329,7 @@ const getProfile = async (req, res) => {
         if (!user) {
             return res.status(404).json({ success: false, message: 'User not found.' });
         }
+        await ensureFriendId(user);
         return res.status(200).json({
             success: true,
             user: {
@@ -325,6 +337,7 @@ const getProfile = async (req, res) => {
                 name: user.name,
                 email: user.email,
                 avatar: user.avatar,
+                friendId: user.friendId,
                 balance: user.balance,
                 referralCode: user.referralCode,
                 referralsCount: user.referralsCount,
@@ -363,6 +376,7 @@ const updateProfile = async (req, res) => {
                 name: user.name,
                 email: user.email,
                 avatar: user.avatar,
+                friendId: user.friendId,
                 balance: user.balance,
                 referralCode: user.referralCode,
                 referralsCount: user.referralsCount,

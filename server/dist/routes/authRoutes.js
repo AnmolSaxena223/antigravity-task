@@ -47,6 +47,7 @@ router.post('/login', rateLimiter_1.authLimiter, validation_1.validateLogin, aut
 router.post('/refresh-token', authController.refreshToken);
 // Protected profile endpoints
 router.get('/profile', auth_1.authenticateJWT, authController.getProfile);
+router.get('/me', auth_1.authenticateJWT, authController.getProfile);
 router.put('/profile', auth_1.authenticateJWT, authController.updateProfile);
 router.post('/logout', auth_1.authenticateJWT, authController.logout);
 exports.default = router;
