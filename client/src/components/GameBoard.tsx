@@ -118,7 +118,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
     }
 
     // Cannot move finished tokens
-    if (token.position === 56) return false;
+    if (token.position >= 56) return false;
 
     // Cannot overshoot home
     return token.position + diceValue <= 56;
@@ -133,7 +133,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
     if (step === -1) {
       return BASE_COORDS[color][token.id];
     }
-    if (step === 56) {
+    if (step >= 56) {
       return HOME_COORDS[color];
     }
     if (step >= 51 && step <= 55) {

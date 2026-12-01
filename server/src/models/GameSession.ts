@@ -2,7 +2,7 @@ import { Schema, model, Document, Types } from 'mongoose';
 
 export interface IPlayerToken {
   id: number; // 0, 1, 2, 3
-  position: number; // -1 means in yard, 0-51 are common path, 52-56 are home path, 57 is home
+  position: number; // -1 is base, 0-50 are the track, 51-55 are home stretch, 56 is home center
   isSafe: boolean;
 }
 

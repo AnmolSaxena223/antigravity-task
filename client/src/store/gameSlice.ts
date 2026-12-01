@@ -42,6 +42,8 @@ export interface GameSessionState {
   entryFee: number;
   prizePool: number;
   winner?: string;
+  winnerName?: string;
+  payout?: number;
   turn?: string;
   turnIndex: number;
   diceValue?: number;
@@ -123,10 +125,12 @@ const gameSlice = createSlice({
         state.currentGame.diceValue = undefined;
       }
     },
-    setGameEnded: (state, action: PayloadAction<{ winnerId: string; players: GamePlayer[]; moveHistory: MoveRecord[] }>) => {
+    setGameEnded: (state, action: PayloadAction<{ winnerId: string; winnerName?: string; payout?: number; players: GamePlayer[]; moveHistory: MoveRecord[] }>) => {
       if (state.currentGame) {
         state.currentGame.status = 'completed';
         state.currentGame.winner = action.payload.winnerId;
+        state.currentGame.winnerName = action.payload.winnerName;
+        state.currentGame.payout = action.payload.payout;
         state.currentGame.players = action.payload.players;
         state.currentGame.moveHistory = action.payload.moveHistory;
       }

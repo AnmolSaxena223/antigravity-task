@@ -47,20 +47,15 @@ const GameRoom: React.FC<GameRoomProps> = ({ onNavigate }) => {
 
   const chatsEndRef = useRef<HTMLDivElement | null>(null);
 
-  // Sync turn timeout countdown
+  // Keep the visible countdown aligned with each roll and turn transition.
   useEffect(() => {
     setSecondsLeft(15);
-  }, [currentGame?.turn, currentGame?.hasRolled]);
-
-  useEffect(() => {
-    if (secondsLeft <= 0 || currentGame?.status !== 'active') return;
-    
+    if (currentGame?.status !== 'active') return;
     const interval = setInterval(() => {
-      setSecondsLeft((prev) => prev - 1);
+      setSecondsLeft(previous => Math.max(0, previous - 1));
     }, 1000);
-
     return () => clearInterval(interval);
-  }, [secondsLeft, currentGame?.status]);
+  }, [currentGame?.turn, currentGame?.hasRolled, currentGame?.status]);
 
   // Scroll chat to bottom
   useEffect(() => {
@@ -89,8 +84,8 @@ const GameRoom: React.FC<GameRoomProps> = ({ onNavigate }) => {
               if (t.position === -1 && prevT.position > -1) {
                 captureHappened = true;
               }
-              // 2. Reached home (56) from lower position
-              if (t.position === 56 && prevT.position < 56) {
+              // 2. Reached home from lower position
+              if (t.position >= 56 && prevT.position < 56) {
                 reachedHomeHappened = true;
               }
             }
@@ -377,22 +372,22 @@ const GameRoom: React.FC<GameRoomProps> = ({ onNavigate }) => {
         <div className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <GlassCard className="max-w-sm w-full p-6 bg-slate-900 border-2 border-red-500 text-white text-center space-y-4">
             <AlertTriangle className="text-red-500 mx-auto w-12 h-12 animate-bounce" />
-            <h3 className="text-lg font-black tracking-wide">LEAVE ACTIVE MATCH?</h3>
+            <h3 className="text-lg font-black tracking-wide">Leave match?</h3>
             <p className="text-xs text-slate-400 leading-relaxed">
-              If you leave this match now, it will count as an immediate defeat and your entry fee stake will be lost. Proceed?
+              Leaving now forfeits the match and awards the prize to your opponent.
             </p>
             <div className="flex gap-3">
               <button
                 onClick={() => { audioSynth.playClick(); setShowExitConfirm(false); }}
                 className="flex-1 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold"
               >
-                No, Stay Play
+                Stay in Match
               </button>
               <button
                 onClick={handleConfirmExit}
                 className="flex-1 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-xs font-bold shadow-md"
               >
-                Yes, Leave Lose
+                Leave Match
               </button>
             </div>
           </GlassCard>
@@ -410,20 +405,22 @@ const GameRoom: React.FC<GameRoomProps> = ({ onNavigate }) => {
             </div>
 
             <div className="space-y-1">
-              <h3 className="text-2xl font-black tracking-widest text-yellow-500 uppercase">MATCH COMPLETED</h3>
+              <h3 className="text-2xl font-black tracking-widest text-yellow-500 uppercase">
+                {currentGame.winner === user.id ? 'VICTORY' : 'DEFEAT'}
+              </h3>
               
               {currentGame.winner === user.id ? (
                 <>
-                  <span className="text-xs text-slate-300 block">Victory Chip Earned!</span>
+                  <span className="text-xs text-slate-300 block">You won the match!</span>
                   <span className="text-4xl font-black block text-emerald-400 mt-2">
-                    +&#8377;{currentGame.prizePool.toFixed(1)}
+                    +&#8377;{(currentGame.payout ?? currentGame.prizePool).toFixed(1)}
                   </span>
                 </>
               ) : (
                 <>
-                  <span className="text-xs text-slate-300 block">Defeat. Play more to win!</span>
+                  <span className="text-xs text-slate-300 block">The match is over.</span>
                   <span className="text-xl font-bold block text-rose-500 mt-2">
-                    Better luck next match
+                    Winner: {currentGame.winnerName || currentGame.players.find(p => p.userId === currentGame.winner)?.name || 'Winner'}
                   </span>
                 </>
               )}
@@ -443,20 +440,29 @@ const GameRoom: React.FC<GameRoomProps> = ({ onNavigate }) => {
                 <span>Winner:</span>
                 <span className="text-yellow-500 flex items-center gap-1">
                   <UserCheck size={14} />
-                  {currentGame.players.find(p => p.userId === currentGame.winner)?.name || 'Winner'}
+                  {currentGame.winnerName || currentGame.players.find(p => p.userId === currentGame.winner)?.name || 'Winner'}
                 </span>
+              </div>
+              <div className="border-t border-white/10 pt-2 space-y-1">
+                {currentGame.players.map(player => (
+                  <div key={player.userId} className="flex justify-between">
+                    <span>{player.name}</span>
+                    <span>{player.tokens.filter(token => token.position >= 56).length}/4 tokens home</span>
+                  </div>
+                ))}
               </div>
             </div>
 
             <button
               onClick={() => {
                 audioSynth.playClick();
+                socketClient.emit('game:leave');
                 dispatch(clearGameSession());
                 onNavigate('home');
               }}
               className="w-full py-3.5 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white font-extrabold text-xs tracking-wider rounded-xl uppercase shadow-md active:scale-95 transition-all"
             >
-              Return to Arena Dashboard
+              Back to Home
             </button>
           </GlassCard>
         </div>

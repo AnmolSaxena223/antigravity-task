@@ -133,6 +133,7 @@ class SocketService {
             // Game mechanics
             socket.on('game:roll', () => this.handleDiceRoll(socket, userId));
             socket.on('game:move', (data) => this.handleTokenMove(socket, userId, data.tokenId));
+            socket.on('game:leave', () => this.handleLeaveGame(socket, userId));
             socket.on('game:chat', (data) => this.handleChat(socket, userId, data.message));
             // Disconnect
             socket.on('disconnect', () => this.handleDisconnect(socket, userId));
@@ -554,7 +555,7 @@ class SocketService {
                 return socket.emit('game:error', 'You have already rolled the dice.');
             }
             // Clear roll timeout timer
-            this.clearRoomTimers(game.roomId, 'roll');
+            this.clearRoomTimers(game.roomId);
             // Secure cryptographic random roll (1 to 6)
             const rolledValue = crypto_1.default.randomInt(1, 7);
             game.diceValue = rolledValue;
@@ -572,7 +573,7 @@ class SocketService {
             const activePlayer = game.players[game.turnIndex];
             const movesAvailable = (0, ludoEngine_1.hasValidMoves)(activePlayer, rolledValue);
             if (!movesAvailable) {
-                // No moves available, save game state, broadcast roll and auto-skip to next player after 1.5 seconds delay
+                // No moves available, save and broadcast the roll before passing the turn.
                 await game.save();
                 this.io.to(game.roomId).emit('game:rolled', {
                     diceValue: rolledValue,
@@ -580,9 +581,7 @@ class SocketService {
                     turn: game.turn,
                     rollHistory: game.rollHistory
                 });
-                setTimeout(async () => {
-                    await this.transitionTurn(game.roomId);
-                }, 1500);
+                this.scheduleTurnTransition(game.roomId);
             }
             else {
                 // Valid moves exist, start the move selection timeout (15 seconds)
@@ -620,7 +619,7 @@ class SocketService {
                 return socket.emit('game:error', 'Invalid move selection for this token.');
             }
             // Clear move selection timeout
-            this.clearRoomTimers(game.roomId, 'move');
+            this.clearRoomTimers(game.roomId);
             // Save token positions before executing move
             const currentToken = activePlayer.tokens.find(t => t.id === tokenId);
             const fromPos = currentToken.position;
@@ -639,46 +638,8 @@ class SocketService {
             });
             console.log(`[Game Loop] Room ${game.roomId} - Moved token ${tokenId} from ${fromPos} to ${finalPos}`);
             if (moveResult.gameCompleted) {
-                // Complete Game!
-                game.status = 'completed';
-                game.winner = userId;
-                await game.save();
-                // Credit funds to winner wallet
-                const prize = game.prizePool;
-                const winner = await User_1.User.findById(userId);
-                if (winner) {
-                    winner.balance.win += prize;
-                    winner.gameStats.played += 1;
-                    winner.gameStats.won += 1;
-                    await winner.save();
-                    // Log transaction
-                    await new Transaction_1.Transaction({
-                        userId: winner._id,
-                        type: 'game_win',
-                        amount: prize,
-                        balanceType: 'win',
-                        status: 'completed',
-                        description: `Won prize money for game roomId: ${game.roomId}`
-                    }).save();
-                }
-                // Update losers stats
-                const loserPlayers = game.players.filter(p => p.userId.toString() !== userId);
-                for (const loser of loserPlayers) {
-                    const u = await User_1.User.findById(loser.userId);
-                    if (u) {
-                        u.gameStats.played += 1;
-                        u.gameStats.lost += 1;
-                        await u.save();
-                    }
-                }
-                this.io.to(game.roomId).emit('game:ended', {
-                    winnerId: userId,
-                    winnerName: activePlayer.name,
-                    players: game.players,
-                    moveHistory: game.moveHistory
-                });
-                this.clearRoomTimers(game.roomId);
-                console.log(`[Game Loop] Game completed in room ${game.roomId}. Winner is ${userId} (Prize: ${prize})`);
+                await this.completeGame(game, activePlayer);
+                console.log(`[Game Loop] Game completed in room ${game.roomId}. Winner is ${userId}`);
             }
             else {
                 // Game continues, update turn parameters
@@ -700,6 +661,77 @@ class SocketService {
         }
         catch (err) {
             console.error('[Game Loop] Move error:', err);
+        }
+    }
+    async completeGame(game, winnerPlayer, resignedId) {
+        game.status = 'completed';
+        game.winner = winnerPlayer.userId;
+        game.hasRolled = false;
+        game.diceValue = undefined;
+        await game.save();
+        const prize = game.prizePool;
+        for (const player of game.players) {
+            const account = await User_1.User.findById(player.userId);
+            if (!account)
+                continue;
+            account.gameStats.played += 1;
+            if (player.userId.toString() === winnerPlayer.userId.toString()) {
+                account.gameStats.won += 1;
+                account.balance.win += prize;
+            }
+            else {
+                account.gameStats.lost += 1;
+            }
+            await account.save();
+            if (player.userId.toString() === winnerPlayer.userId.toString()) {
+                await new Transaction_1.Transaction({
+                    userId: account._id,
+                    type: 'game_win',
+                    amount: prize,
+                    balanceType: 'win',
+                    status: 'completed',
+                    description: `Won prize money for game roomId: ${game.roomId}`
+                }).save();
+            }
+        }
+        const payload = {
+            winnerId: winnerPlayer.userId.toString(),
+            winnerName: winnerPlayer.name,
+            players: game.players,
+            moveHistory: game.moveHistory,
+            prizePool: prize,
+            payout: prize,
+            finalStats: game.players.map(player => ({
+                userId: player.userId.toString(),
+                name: player.name,
+                tokensHome: player.tokens.filter(token => (0, ludoEngine_1.isTokenHome)(token.position)).length,
+                tokensTotal: player.tokens.length
+            })),
+            resignedId
+        };
+        this.io.to(game.roomId).emit('game:ended', payload);
+        this.io.to(game.roomId).emit('game_over', payload);
+        this.clearRoomTimers(game.roomId);
+    }
+    async handleLeaveGame(socket, userId) {
+        try {
+            const roomIds = Array.from(socket.rooms).filter(room => room !== socket.id);
+            if (roomIds.length === 0)
+                return;
+            const game = await GameSession_1.GameSession.findOne({
+                roomId: { $in: roomIds },
+                'players.userId': userId
+            });
+            if (!game)
+                return;
+            if (game.status === 'active') {
+                await this.handlePlayerResign(game, userId);
+            }
+            await socket.leave(game.roomId);
+        }
+        catch (err) {
+            console.error('[Game Loop] Failed to leave game room:', err);
+            socket.emit('game:error', 'Unable to leave the game room.');
         }
     }
     /**
@@ -750,111 +782,88 @@ class SocketService {
         this.clearRoomTimers(roomId);
         try {
             const game = await GameSession_1.GameSession.findOne({ roomId, status: 'active' });
-            if (game) {
-                const activePlayer = game.players[game.turnIndex];
-                if (activePlayer?.isBot === true) {
-                    this.checkAndExecuteBotTurn(roomId);
+            if (!game)
+                return;
+            const activePlayer = game.players[game.turnIndex];
+            if (!activePlayer)
+                return;
+            if (activePlayer.isBot === true) {
+                this.scheduleAutomaticTurn(roomId);
+                return;
+            }
+            const activeMode = game.hasRolled ? 'move' : mode;
+            const roomTimers = {};
+            if (activeMode === 'roll') {
+                roomTimers.rollTimeout = setTimeout(async () => {
+                    await this.handleRollTimeout(roomId);
+                }, 15000);
+            }
+            else {
+                roomTimers.moveTimeout = setTimeout(async () => {
+                    await this.handleMoveTimeout(roomId);
+                }, 15000);
+            }
+            this.activeTimers.set(roomId, roomTimers);
+        }
+        catch (err) {
+            console.error('[SocketService] Error starting turn timers:', err);
+        }
+    }
+    scheduleAutomaticTurn(roomId) {
+        this.clearRoomTimers(roomId);
+        const roomTimers = {};
+        roomTimers.automationTimeout = setTimeout(async () => {
+            this.clearRoomTimers(roomId);
+            await this.executeAutomatedTurn(roomId);
+        }, 1000);
+        this.activeTimers.set(roomId, roomTimers);
+    }
+    scheduleTurnTransition(roomId) {
+        this.clearRoomTimers(roomId);
+        const roomTimers = {};
+        roomTimers.transitionTimeout = setTimeout(async () => {
+            this.clearRoomTimers(roomId);
+            await this.transitionTurn(roomId);
+        }, 1000);
+        this.activeTimers.set(roomId, roomTimers);
+    }
+    async executeAutomatedTurn(roomId) {
+        try {
+            const game = await GameSession_1.GameSession.findOne({ roomId, status: 'active' });
+            if (!game)
+                return;
+            const activePlayer = game.players[game.turnIndex];
+            if (!activePlayer)
+                return;
+            if (!game.hasRolled || !game.diceValue) {
+                const rolledValue = crypto_1.default.randomInt(1, 7);
+                game.diceValue = rolledValue;
+                game.hasRolled = true;
+                game.rollHistory.push({
+                    playerId: activePlayer.userId,
+                    color: activePlayer.color,
+                    diceValue: rolledValue,
+                    timestamp: new Date()
+                });
+                await game.save();
+                const movesAvailable = (0, ludoEngine_1.hasValidMoves)(activePlayer, rolledValue);
+                this.io.to(roomId).emit('game:rolled', {
+                    diceValue: rolledValue,
+                    hasMoves: movesAvailable,
+                    turn: game.turn,
+                    rollHistory: game.rollHistory,
+                    autoRolled: true
+                });
+                if (!movesAvailable) {
+                    this.scheduleTurnTransition(roomId);
                     return;
                 }
             }
-        }
-        catch (err) {
-            console.error('[SocketService] Error checking active player for turn timers:', err);
-        }
-        const roomTimers = {};
-        if (mode === 'roll') {
-            roomTimers.rollTimeout = setTimeout(async () => {
-                console.log(`[Timeout Service] Roll timeout expired for room ${roomId}`);
-                await this.handleRollTimeout(roomId);
-            }, 15000); // 15 seconds
-        }
-        else if (mode === 'move') {
-            roomTimers.moveTimeout = setTimeout(async () => {
-                console.log(`[Timeout Service] Move timeout expired for room ${roomId}`);
-                await this.handleMoveTimeout(roomId);
-            }, 15000); // 15 seconds
-        }
-        this.activeTimers.set(roomId, roomTimers);
-    }
-    /**
-     * Checks if it is the Bot's turn and triggers the Bot roll action
-     */
-    async checkAndExecuteBotTurn(roomId) {
-        try {
-            const game = await GameSession_1.GameSession.findOne({ roomId, status: 'active' });
-            if (!game)
-                return;
-            const activePlayer = game.players[game.turnIndex];
-            if (activePlayer.isBot !== true)
-                return;
-            console.log(`[Bot Engine] Executing Bot turn for room ${roomId}`);
-            this.clearRoomTimers(roomId);
-            // Simulate Thinking and roll after 1.5 seconds
-            setTimeout(async () => {
-                await this.executeBotAction(roomId);
-            }, 1500);
-        }
-        catch (err) {
-            console.error('[Bot Engine] Error checking bot turn:', err);
-        }
-    }
-    /**
-     * Performs the bot dice roll, broadcasts to the room, and plans next move
-     */
-    async executeBotAction(roomId) {
-        try {
-            const game = await GameSession_1.GameSession.findOne({ roomId, status: 'active' });
-            if (!game)
-                return;
-            const activePlayer = game.players[game.turnIndex];
-            if (activePlayer.isBot !== true)
-                return;
-            const rolledValue = crypto_1.default.randomInt(1, 7);
-            game.diceValue = rolledValue;
-            game.hasRolled = true;
-            game.rollHistory.push({
-                playerId: activePlayer.userId,
-                color: activePlayer.color,
-                diceValue: rolledValue,
-                timestamp: new Date()
-            });
-            console.log(`[Bot Engine] Bot rolled a ${rolledValue} in room ${roomId}`);
-            const movesAvailable = (0, ludoEngine_1.hasValidMoves)(activePlayer, rolledValue);
-            await game.save();
-            this.io.to(roomId).emit('game:rolled', {
-                diceValue: rolledValue,
-                hasMoves: movesAvailable,
-                turn: game.turn,
-                rollHistory: game.rollHistory
-            });
-            if (!movesAvailable) {
-                setTimeout(async () => {
-                    await this.transitionTurn(roomId);
-                }, 1500);
-                return;
-            }
-            // Simulate Thinking and make move after 1.5 seconds
-            setTimeout(async () => {
-                await this.executeBotMove(roomId);
-            }, 1500);
-        }
-        catch (err) {
-            console.error('[Bot Engine] Error executing bot action:', err);
-        }
-    }
-    /**
-     * Scores all valid moves and executes the best one
-     */
-    async executeBotMove(roomId) {
-        try {
-            const game = await GameSession_1.GameSession.findOne({ roomId, status: 'active' });
-            if (!game)
-                return;
-            const activePlayer = game.players[game.turnIndex];
-            if (activePlayer.isBot !== true)
-                return;
-            const diceValue = game.diceValue || 1;
+            const diceValue = game.diceValue;
             const validMoves = [];
+            const leadingPosition = Math.max(0, ...activePlayer.tokens
+                .filter(token => token.position >= 0 && !(0, ludoEngine_1.isTokenHome)(token.position))
+                .map(token => token.position));
             activePlayer.tokens.forEach((token) => {
                 if (!(0, ludoEngine_1.isValidMove)(activePlayer, token.id, diceValue)) {
                     return;
@@ -883,23 +892,27 @@ class SocketService {
                     }
                 }
                 // 2. Reach Home
-                if (toPos === 56) {
+                if (toPos === ludoEngine_1.HOME_POSITION) {
                     score += 500;
                 }
-                // 3. Move token out of Yard
+                // 3. Entering the home stretch
+                if (fromPos <= 50 && toPos >= 51 && toPos < ludoEngine_1.HOME_POSITION) {
+                    score += 120;
+                }
+                // 4. Move token out of Yard
                 if (fromPos === -1) {
                     score += 200;
                 }
-                // 4. Land on Safe Cell
+                // 5. Land on Safe Cell
                 if (toGlobalCell !== -1 && (0, ludoEngine_1.isCellSafe)(toGlobalCell)) {
                     score += 50;
                 }
-                // 5. Basic progress bias (favoring token that is further along)
-                score += toPos;
+                // Prefer continuing the most advanced token when other priorities tie.
+                score += toPos + (fromPos === leadingPosition ? 25 : 0);
                 validMoves.push({ tokenId: token.id, score });
             });
             if (validMoves.length === 0) {
-                await this.transitionTurn(roomId);
+                this.scheduleTurnTransition(roomId);
                 return;
             }
             // Sort descending and select the highest score
@@ -916,36 +929,10 @@ class SocketService {
                 diceValue,
                 timestamp: new Date()
             });
-            console.log(`[Bot Engine] Bot moved token ${selectedTokenId} from ${fromPos} to ${activePlayer.tokens.find(t => t.id === selectedTokenId).position}`);
+            console.log(`[Auto Play] Room ${roomId} moved token ${selectedTokenId} from ${fromPos} to ${activePlayer.tokens.find(t => t.id === selectedTokenId).position}`);
             if (moveResult.gameCompleted) {
-                game.status = 'completed';
-                game.winner = activePlayer.userId;
-                await game.save();
-                // Update real user loser statistics
-                const humanPlayer = game.players.find(p => p.isBot !== true);
-                if (humanPlayer) {
-                    const u = await User_1.User.findById(humanPlayer.userId);
-                    if (u) {
-                        u.gameStats.played += 1;
-                        u.gameStats.lost += 1;
-                        await u.save();
-                    }
-                }
-                // Update Bot winner statistics
-                const botUser = await User_1.User.findById(activePlayer.userId);
-                if (botUser) {
-                    botUser.gameStats.played += 1;
-                    botUser.gameStats.won += 1;
-                    await botUser.save();
-                }
-                this.io.to(game.roomId).emit('game:ended', {
-                    winnerId: activePlayer.userId,
-                    winnerName: activePlayer.name,
-                    players: game.players,
-                    moveHistory: game.moveHistory
-                });
-                this.clearRoomTimers(roomId);
-                console.log(`[Bot Engine] Game completed in room ${game.roomId}. Winner is Bot.`);
+                await this.completeGame(game, activePlayer);
+                console.log(`[Auto Play] Game completed in room ${game.roomId}. Winner: ${activePlayer.name}`);
             }
             else {
                 game.turn = new mongoose_1.Types.ObjectId(moveResult.nextPlayerId);
@@ -959,210 +946,36 @@ class SocketService {
                     nextTurn: game.turn,
                     captured: moveResult.capturedTokens
                 });
-                // Trigger the timers (which checks for bot turn again)
                 this.startTurnTimers(roomId);
             }
         }
         catch (err) {
-            console.error('[Bot Engine] Error in executeBotMove:', err);
+            console.error('[Auto Play] Error executing automated turn:', err);
         }
     }
     /**
-     * Triggers when player fails to roll dice within 15 seconds
+     * Automatically plays for a player who did not roll before the timer expired.
      */
     async handleRollTimeout(roomId) {
-        try {
-            const game = await GameSession_1.GameSession.findOne({ roomId, status: 'active' });
-            if (!game)
-                return;
-            const activePlayer = game.players[game.turnIndex];
-            activePlayer.skipCount += 1;
-            console.log(`[Timeout] Player ${activePlayer.name} in Room ${roomId} missed roll. Skip count: ${activePlayer.skipCount}`);
-            if (activePlayer.skipCount >= 3) {
-                // Kick out player (resign / auto-defeat)
-                await this.handlePlayerResign(game, activePlayer.userId.toString());
-            }
-            else {
-                // Auto-roll dice on behalf of the player to keep game moving (Anti-stuck)
-                const rollVal = crypto_1.default.randomInt(1, 7);
-                game.diceValue = rollVal;
-                game.hasRolled = true;
-                game.rollHistory.push({
-                    playerId: activePlayer.userId,
-                    color: activePlayer.color,
-                    diceValue: rollVal,
-                    timestamp: new Date()
-                });
-                const movesAvailable = (0, ludoEngine_1.hasValidMoves)(activePlayer, rollVal);
-                await game.save();
-                this.io.to(roomId).emit('game:rolled', {
-                    diceValue: rollVal,
-                    hasMoves: movesAvailable,
-                    turn: game.turn,
-                    rollHistory: game.rollHistory,
-                    autoRolled: true
-                });
-                if (!movesAvailable) {
-                    setTimeout(async () => {
-                        await this.transitionTurn(roomId);
-                    }, 1500);
-                }
-                else {
-                    // Player has moves, give them another 15s to choose token or they will get auto-moved
-                    this.startTurnTimers(roomId, 'move');
-                }
-            }
-        }
-        catch (err) {
-            console.error('[Timeout Service] Roll timeout execution error:', err);
-        }
+        console.log(`[Timeout Service] Roll timeout expired for room ${roomId}`);
+        this.scheduleAutomaticTurn(roomId);
     }
     /**
-     * Triggers when player rolls dice but fails to select token within 15 seconds
+     * Automatically selects and executes a valid move after the move timer expires.
      */
     async handleMoveTimeout(roomId) {
-        try {
-            const game = await GameSession_1.GameSession.findOne({ roomId, status: 'active' });
-            if (!game)
-                return;
-            const activePlayer = game.players[game.turnIndex];
-            activePlayer.skipCount += 1;
-            console.log(`[Timeout] Player ${activePlayer.name} in Room ${roomId} missed move. Skip count: ${activePlayer.skipCount}`);
-            if (activePlayer.skipCount >= 3) {
-                await this.handlePlayerResign(game, activePlayer.userId.toString());
-            }
-            else {
-                // Auto-select first token that has a valid move and move it
-                let selectedTokenId = -1;
-                for (const token of activePlayer.tokens) {
-                    if ((0, ludoEngine_1.isValidMove)(activePlayer, token.id, game.diceValue || 1)) {
-                        selectedTokenId = token.id;
-                        break;
-                    }
-                }
-                if (selectedTokenId !== -1) {
-                    const fromPos = activePlayer.tokens.find(t => t.id === selectedTokenId).position;
-                    const moveResult = (0, ludoEngine_1.executeTokenMove)(game.players, game.turnIndex, selectedTokenId, game.diceValue || 1);
-                    game.moveHistory.push({
-                        playerId: activePlayer.userId,
-                        color: activePlayer.color,
-                        tokenId: selectedTokenId,
-                        from: fromPos,
-                        to: activePlayer.tokens.find(t => t.id === selectedTokenId).position,
-                        diceValue: game.diceValue || 1,
-                        timestamp: new Date()
-                    });
-                    if (moveResult.gameCompleted) {
-                        // Complete game
-                        game.status = 'completed';
-                        game.winner = activePlayer.userId;
-                        await game.save();
-                        // Credit Winner wallet
-                        const prize = game.prizePool;
-                        const winner = await User_1.User.findById(activePlayer.userId);
-                        if (winner) {
-                            winner.balance.win += prize;
-                            winner.gameStats.played += 1;
-                            winner.gameStats.won += 1;
-                            await winner.save();
-                            await new Transaction_1.Transaction({
-                                userId: winner._id,
-                                type: 'game_win',
-                                amount: prize,
-                                balanceType: 'win',
-                                status: 'completed',
-                                description: `Won prize money for game roomId: ${game.roomId}`
-                            }).save();
-                        }
-                        // Update losers stats
-                        const losers = game.players.filter(p => p.userId.toString() !== activePlayer.userId.toString());
-                        for (const loser of losers) {
-                            const u = await User_1.User.findById(loser.userId);
-                            if (u) {
-                                u.gameStats.played += 1;
-                                u.gameStats.lost += 1;
-                                await u.save();
-                            }
-                        }
-                        this.io.to(roomId).emit('game:ended', {
-                            winnerId: activePlayer.userId,
-                            winnerName: activePlayer.name,
-                            players: game.players,
-                            moveHistory: game.moveHistory
-                        });
-                        this.clearRoomTimers(roomId);
-                    }
-                    else {
-                        // Continue
-                        game.turn = new mongoose_1.Types.ObjectId(moveResult.nextPlayerId);
-                        game.turnIndex = game.players.findIndex(p => p.userId.toString() === moveResult.nextPlayerId);
-                        game.hasRolled = false;
-                        game.diceValue = undefined;
-                        await game.save();
-                        this.io.to(roomId).emit('game:moved', {
-                            players: game.players,
-                            moveHistory: game.moveHistory,
-                            nextTurn: game.turn,
-                            captured: moveResult.capturedTokens,
-                            autoMoved: true
-                        });
-                        this.startTurnTimers(roomId);
-                    }
-                }
-                else {
-                    // If somehow no valid moves (shouldn't happen because hasMoves was checked), transition turn
-                    await this.transitionTurn(roomId);
-                }
-            }
-        }
-        catch (err) {
-            console.error('[Timeout Service] Move timeout execution error:', err);
-        }
+        console.log(`[Timeout Service] Move timeout expired for room ${roomId}`);
+        this.scheduleAutomaticTurn(roomId);
     }
     /**
-     * Resigns a player immediately (due to 3 timeouts/skips)
+     * Completes an active game when a player leaves before the match ends.
      */
     async handlePlayerResign(game, resignUserId) {
-        game.status = 'completed';
-        // Find the other player as winner
         const winnerPlayer = game.players.find(p => p.userId.toString() !== resignUserId);
         if (!winnerPlayer)
             return;
-        game.winner = winnerPlayer.userId;
-        await game.save();
-        // Credit winner
-        const prize = game.prizePool;
-        const winner = await User_1.User.findById(winnerPlayer.userId);
-        if (winner) {
-            winner.balance.win += prize;
-            winner.gameStats.played += 1;
-            winner.gameStats.won += 1;
-            await winner.save();
-            await new Transaction_1.Transaction({
-                userId: winner._id,
-                type: 'game_win',
-                amount: prize,
-                balanceType: 'win',
-                status: 'completed',
-                description: `Won match by opponent resignation. Room ID: ${game.roomId}`
-            }).save();
-        }
-        // Loser stats update
-        const loser = await User_1.User.findById(resignUserId);
-        if (loser) {
-            loser.gameStats.played += 1;
-            loser.gameStats.lost += 1;
-            await loser.save();
-        }
-        this.io.to(game.roomId).emit('game:ended', {
-            winnerId: winnerPlayer.userId,
-            winnerName: winnerPlayer.name,
-            resignedId: resignUserId,
-            players: game.players,
-            moveHistory: game.moveHistory
-        });
-        this.clearRoomTimers(game.roomId);
-        console.log(`[Game Loop] Player ${resignUserId} auto-resigned due to skips. Winner: ${winnerPlayer.userId}`);
+        await this.completeGame(game, winnerPlayer, resignUserId);
+        console.log(`[Game Loop] Player ${resignUserId} left room ${game.roomId}. Winner: ${winnerPlayer.userId}`);
     }
     /**
      * Transitions active turn to the next player
@@ -1172,10 +985,12 @@ class SocketService {
             const game = await GameSession_1.GameSession.findOne({ roomId, status: 'active' });
             if (!game)
                 return;
+            if (game.players.length === 0)
+                return;
             let nextIdx = game.turnIndex;
             do {
                 nextIdx = (nextIdx + 1) % game.players.length;
-            } while (game.players[nextIdx].tokens.every(t => t.position === 56) &&
+            } while (game.players[nextIdx].tokens.every(t => (0, ludoEngine_1.isTokenHome)(t.position)) &&
                 nextIdx !== game.turnIndex);
             game.turn = game.players[nextIdx].userId;
             game.turnIndex = nextIdx;
@@ -1195,24 +1010,19 @@ class SocketService {
     /**
      * Clear active timeouts for a room
      */
-    clearRoomTimers(roomId, type = 'all') {
+    clearRoomTimers(roomId) {
         const timers = this.activeTimers.get(roomId);
         if (!timers)
             return;
-        if ((type === 'all' || type === 'roll') && timers.rollTimeout) {
+        if (timers.rollTimeout)
             clearTimeout(timers.rollTimeout);
-            timers.rollTimeout = undefined;
-        }
-        if ((type === 'all' || type === 'move') && timers.moveTimeout) {
+        if (timers.moveTimeout)
             clearTimeout(timers.moveTimeout);
-            timers.moveTimeout = undefined;
-        }
-        if (!timers.rollTimeout && !timers.moveTimeout) {
-            this.activeTimers.delete(roomId);
-        }
-        else {
-            this.activeTimers.set(roomId, timers);
-        }
+        if (timers.automationTimeout)
+            clearTimeout(timers.automationTimeout);
+        if (timers.transitionTimeout)
+            clearTimeout(timers.transitionTimeout);
+        this.activeTimers.delete(roomId);
     }
     /**
      * Builds client-facing payload for game sync

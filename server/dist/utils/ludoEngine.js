@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.executeTokenMove = exports.isValidMove = exports.hasValidMoves = exports.isCellSafe = exports.mapStepToCommonTrack = exports.SAFE_CELLS = exports.START_CELLS = void 0;
+exports.executeTokenMove = exports.isValidMove = exports.hasValidMoves = exports.isCellSafe = exports.mapStepToCommonTrack = exports.isTokenHome = exports.HOME_POSITION = exports.SAFE_CELLS = exports.START_CELLS = void 0;
 // Ludo constant mappings
 exports.START_CELLS = {
     red: 0,
@@ -9,6 +9,9 @@ exports.START_CELLS = {
     blue: 39
 };
 exports.SAFE_CELLS = [0, 8, 13, 21, 26, 34, 39, 47];
+exports.HOME_POSITION = 56;
+const isTokenHome = (position) => position === exports.HOME_POSITION || position === 57;
+exports.isTokenHome = isTokenHome;
 /**
  * Maps a player's step position (-1 to 56) to the global common track index (0-51)
  * Returns -1 if token is in yard (-1) or on home stretch/home (>= 51)
@@ -37,8 +40,8 @@ const hasValidMoves = (player, diceValue) => {
             return true;
         }
         // Can move along the board if we don't overshoot the home (56)
-        if (token.position >= 0 && token.position < 56) {
-            if (token.position + diceValue <= 56) {
+        if (token.position >= 0 && !(0, exports.isTokenHome)(token.position)) {
+            if (token.position + diceValue <= exports.HOME_POSITION) {
                 return true;
             }
         }
@@ -54,14 +57,14 @@ const isValidMove = (player, tokenId, diceValue) => {
     if (!token)
         return false;
     // Cannot move finished token
-    if (token.position === 56)
+    if ((0, exports.isTokenHome)(token.position))
         return false;
     // Must roll 6 to get out of base
     if (token.position === -1) {
         return diceValue === 6;
     }
     // Cannot overshoot home
-    return token.position + diceValue <= 56;
+    return token.position + diceValue <= exports.HOME_POSITION;
 };
 exports.isValidMove = isValidMove;
 /**
@@ -85,7 +88,7 @@ const executeTokenMove = (players, activePlayerIndex, tokenId, diceValue) => {
     const globalCell = (0, exports.mapStepToCommonTrack)(activePlayer.color, newPosition);
     token.isSafe = globalCell !== -1 ? (0, exports.isCellSafe)(globalCell) : true;
     let tokenReachedHome = false;
-    if (newPosition === 56) {
+    if ((0, exports.isTokenHome)(newPosition)) {
         tokenReachedHome = true;
     }
     const capturedTokens = [];
@@ -111,7 +114,7 @@ const executeTokenMove = (players, activePlayerIndex, tokenId, diceValue) => {
         }
     }
     // Check if active player has completed the game (all 4 tokens reached 56)
-    const isFinished = activePlayer.tokens.every(t => t.position === 56);
+    const isFinished = activePlayer.tokens.every(t => (0, exports.isTokenHome)(t.position));
     // Turn management rules:
     // Rolling 6, capturing a token, or reaching home grants an extra roll to the current player.
     const getsExtraRoll = (diceValue === 6 || capturedTokens.length > 0 || tokenReachedHome) && !isFinished;
@@ -120,13 +123,12 @@ const executeTokenMove = (players, activePlayerIndex, tokenId, diceValue) => {
         // Find next active player who hasn't finished the game
         do {
             nextPlayerIndex = (nextPlayerIndex + 1) % players.length;
-        } while (players[nextPlayerIndex].tokens.every(t => t.position === 56) &&
+        } while (players[nextPlayerIndex].tokens.every(t => (0, exports.isTokenHome)(t.position)) &&
             nextPlayerIndex !== activePlayerIndex);
     }
     // Check if game is completed (only one player remains or a player reaches the win condition)
     // For standard 2 player game, if 1 player has finished all tokens, they are the winner.
-    const activePlayersLeftCount = players.filter(p => !p.tokens.every(t => t.position === 56)).length;
-    const gameCompleted = isFinished || activePlayersLeftCount <= 1;
+    const gameCompleted = isFinished;
     return {
         success: true,
         capturedTokens,

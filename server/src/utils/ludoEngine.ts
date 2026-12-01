@@ -10,6 +10,9 @@ export const START_CELLS = {
 };
 
 export const SAFE_CELLS = [0, 8, 13, 21, 26, 34, 39, 47];
+export const HOME_POSITION = 56;
+
+export const isTokenHome = (position: number): boolean => position === HOME_POSITION || position === 57;
 
 /**
  * Maps a player's step position (-1 to 56) to the global common track index (0-51)
@@ -38,8 +41,8 @@ export const hasValidMoves = (player: IGamePlayer, diceValue: number): boolean =
       return true;
     }
     // Can move along the board if we don't overshoot the home (56)
-    if (token.position >= 0 && token.position < 56) {
-      if (token.position + diceValue <= 56) {
+    if (token.position >= 0 && !isTokenHome(token.position)) {
+      if (token.position + diceValue <= HOME_POSITION) {
         return true;
       }
     }
@@ -55,7 +58,7 @@ export const isValidMove = (player: IGamePlayer, tokenId: number, diceValue: num
   if (!token) return false;
 
   // Cannot move finished token
-  if (token.position === 56) return false;
+  if (isTokenHome(token.position)) return false;
 
   // Must roll 6 to get out of base
   if (token.position === -1) {
@@ -63,7 +66,7 @@ export const isValidMove = (player: IGamePlayer, tokenId: number, diceValue: num
   }
 
   // Cannot overshoot home
-  return token.position + diceValue <= 56;
+  return token.position + diceValue <= HOME_POSITION;
 };
 
 export interface MoveResult {
@@ -104,7 +107,7 @@ export const executeTokenMove = (
   token.isSafe = globalCell !== -1 ? isCellSafe(globalCell) : true;
 
   let tokenReachedHome = false;
-  if (newPosition === 56) {
+  if (isTokenHome(newPosition)) {
     tokenReachedHome = true;
   }
 
@@ -133,7 +136,7 @@ export const executeTokenMove = (
   }
 
   // Check if active player has completed the game (all 4 tokens reached 56)
-  const isFinished = activePlayer.tokens.every(t => t.position === 56);
+  const isFinished = activePlayer.tokens.every(t => isTokenHome(t.position));
 
   // Turn management rules:
   // Rolling 6, capturing a token, or reaching home grants an extra roll to the current player.
@@ -145,15 +148,14 @@ export const executeTokenMove = (
     do {
       nextPlayerIndex = (nextPlayerIndex + 1) % players.length;
     } while (
-      players[nextPlayerIndex].tokens.every(t => t.position === 56) &&
+      players[nextPlayerIndex].tokens.every(t => isTokenHome(t.position)) &&
       nextPlayerIndex !== activePlayerIndex
     );
   }
 
   // Check if game is completed (only one player remains or a player reaches the win condition)
   // For standard 2 player game, if 1 player has finished all tokens, they are the winner.
-  const activePlayersLeftCount = players.filter(p => !p.tokens.every(t => t.position === 56)).length;
-  const gameCompleted = isFinished || activePlayersLeftCount <= 1;
+  const gameCompleted = isFinished;
 
   return {
     success: true,

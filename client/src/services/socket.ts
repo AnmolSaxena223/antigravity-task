@@ -167,6 +167,10 @@ class SocketClient {
       store.dispatch(setGameEnded(payload));
     });
 
+    this.socket.on('game_over', (payload) => {
+      store.dispatch(setGameEnded(payload));
+    });
+
     this.socket.on('game:player_disconnected', ({ userId }) => {
       const currentPlayers = store.getState().game.currentGame?.players;
       if (currentPlayers) {
