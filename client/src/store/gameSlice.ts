@@ -13,6 +13,7 @@ export interface GamePlayer {
   color: 'red' | 'green' | 'yellow' | 'blue';
   isReady: boolean;
   isDisconnected: boolean;
+  isBot?: boolean;
   tokens: PlayerToken[];
   skipCount: number;
 }

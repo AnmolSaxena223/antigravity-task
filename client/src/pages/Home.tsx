@@ -42,8 +42,6 @@ const Home: React.FC<HomeProps> = ({ onNavigate }) => {
   // Initialize socket connection & fetch fresh profile on Home load
   useEffect(() => {
     if (token) {
-      socketClient.connect(token);
-      
       const fetchProfile = async () => {
         const response = await apiRequest('/auth/profile');
         if (response.success && response.user) {

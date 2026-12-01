@@ -15,6 +15,7 @@ export interface IGamePlayer {
   isDisconnected: boolean;
   tokens: IPlayerToken[];
   skipCount: number; // For timeout auto-kick
+  isBot?: boolean;
 }
 
 export interface IMoveRecord {
@@ -66,6 +67,7 @@ const GamePlayerSchema = new Schema<IGamePlayer>({
   color: { type: String, enum: ['red', 'green', 'yellow', 'blue'], required: true },
   isReady: { type: Boolean, default: false },
   isDisconnected: { type: Boolean, default: false },
+  isBot: { type: Boolean, default: false },
   tokens: {
     type: [PlayerTokenSchema],
     default: () => [

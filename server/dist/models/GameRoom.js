@@ -7,7 +7,8 @@ const RoomPlayerSchema = new mongoose_1.Schema({
     name: { type: String, required: true },
     avatar: { type: String, required: true },
     color: { type: String, enum: ['red', 'green', 'yellow', 'blue'], required: true },
-    isReady: { type: Boolean, default: false }
+    isReady: { type: Boolean, default: false },
+    isBot: { type: Boolean, default: false }
 }, { _id: false });
 const GameRoomSchema = new mongoose_1.Schema({
     roomId: { type: String, required: true, unique: true, index: true },

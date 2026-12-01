@@ -1,35 +1,22 @@
-import React, { useState, useEffect } from 'react';
-import { useDispatch, useSelector } from 'react-redux';
-import { RootState } from '../store';
-import { setGameError } from '../store/gameSlice';
-import socketClient from '../services/socket';
+import React, { useState } from 'react';
+import { apiRequest } from '../services/api';
 import GlassCard from '../components/GlassCard';
 import audioSynth from '../utils/audio';
 import { ArrowLeft, Users, ArrowRight, ShieldAlert } from 'lucide-react';
 
 interface JoinRoomProps {
-  onNavigate: (page: string) => void;
+  onNavigate: (page: string, data?: any) => void;
 }
 
 const JoinRoom: React.FC<JoinRoomProps> = ({ onNavigate }) => {
-  const dispatch = useDispatch();
-  const { currentGame, error } = useSelector((state: RootState) => state.game);
-  
   const [roomCode, setRoomCode] = useState('');
   const [validationError, setValidationError] = useState<string | null>(null);
+  const [joining, setJoining] = useState(false);
 
-  // If game joins and moves to active status, redirect to board
-  useEffect(() => {
-    if (currentGame && currentGame.status === 'active') {
-      onNavigate('game-room');
-    }
-  }, [currentGame, onNavigate]);
-
-  const handleJoinSubmit = (e: React.FormEvent) => {
+  const handleJoinSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     audioSynth.playClick();
     setValidationError(null);
-    dispatch(setGameError(''));
 
     const code = roomCode.trim().toUpperCase();
     if (!code) {
@@ -39,8 +26,23 @@ const JoinRoom: React.FC<JoinRoomProps> = ({ onNavigate }) => {
       return setValidationError('Please enter a valid room code.');
     }
 
-    // Emit socket join room event
-    socketClient.emit('room:join', { roomId: code });
+    setJoining(true);
+    try {
+      const response = await apiRequest('/room/join', {
+        method: 'POST',
+        body: JSON.stringify({ roomId: code })
+      });
+      if (!response.success || !response.room?.roomId) {
+        setValidationError(response.message || 'Failed to join the room.');
+        return;
+      }
+
+      onNavigate('lobby', { roomId: response.room.roomId });
+    } catch (error: any) {
+      setValidationError(error.message || 'Failed to join the room.');
+    } finally {
+      setJoining(false);
+    }
   };
 
   return (
@@ -62,10 +64,10 @@ const JoinRoom: React.FC<JoinRoomProps> = ({ onNavigate }) => {
         </div>
 
         {/* Display Status Errors */}
-        {(error || validationError) && (
+        {validationError && (
           <div className="mb-6 p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 flex items-center gap-3 text-sm animate-pulse-slow">
             <ShieldAlert size={20} className="shrink-0" />
-            <span>{validationError || error}</span>
+            <span>{validationError}</span>
           </div>
         )}
 
@@ -98,9 +100,10 @@ const JoinRoom: React.FC<JoinRoomProps> = ({ onNavigate }) => {
 
             <button
               type="submit"
+              disabled={joining}
               className="w-full glass-btn glass-btn-primary py-3.5 rounded-xl text-sm"
             >
-              Join Room Match
+              {joining ? 'Joining Room...' : 'Join Room Match'}
               <ArrowRight size={16} />
             </button>
           </form>

@@ -3,6 +3,7 @@ import { authSuccess, logoutSuccess } from '../store/authSlice';
 
 const BASE_URL =
   import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+let refreshPromise: Promise<boolean> | null = null;
 
 /**
  * Standard typed API response interface
@@ -38,27 +39,25 @@ export const apiRequest = async <T = any>(
 
   const config: RequestInit = {
     ...options,
+    credentials: 'include',
     headers,
   };
 
   try {
     let response = await fetch(url, config);
 
-    // If access token is expired, attempt to refresh it
-    if (response.status === 401 && token) {
-      console.log('[API Service] Access token expired, attempting to refresh...');
-
-      const refreshSuccess = await attemptTokenRefresh();
+    if (response.status === 401) {
+      const refreshSuccess = token ? await refreshAccessToken() : false;
 
       if (refreshSuccess) {
-        // Retry original request with the fresh token
         const freshToken = store.getState().auth.token;
         if (freshToken) {
           headers.set('Authorization', `Bearer ${freshToken}`);
+          response = await fetch(url, { ...config, headers });
         }
-        response = await fetch(url, { ...config, headers });
-      } else {
-        // Logout if refresh fails
+      }
+
+      if (response.status === 401) {
         store.dispatch(logoutSuccess());
         throw new Error('Session expired. Please log in again.');
       }
@@ -83,6 +82,15 @@ export const apiRequest = async <T = any>(
 /**
  * Helper to refresh access tokens using cookies
  */
+export const refreshAccessToken = (): Promise<boolean> => {
+  if (!refreshPromise) {
+    refreshPromise = attemptTokenRefresh().finally(() => {
+      refreshPromise = null;
+    });
+  }
+  return refreshPromise;
+};
+
 const attemptTokenRefresh = async (): Promise<boolean> => {
   try {
     const refreshUrl = `${BASE_URL}/auth/refresh-token`;
@@ -90,6 +98,7 @@ const attemptTokenRefresh = async (): Promise<boolean> => {
     const response = await fetch(refreshUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
     });
 
     if (!response.ok) return false;

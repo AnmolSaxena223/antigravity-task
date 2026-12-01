@@ -1,5 +1,7 @@
 import { io, Socket } from 'socket.io-client';
+import { refreshAccessToken } from './api';
 import { store } from '../store';
+import { logoutSuccess } from '../store/authSlice';
 import {
   setGameSession,
   updateGamePlayers,
@@ -11,10 +13,12 @@ import {
   setGameError
 } from '../store/gameSlice';
 
-const SOCKET_URL = 'http://localhost:5000';
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const SOCKET_URL = API_URL.replace(/\/api\/?$/, '');
 
 class SocketClient {
   private socket: Socket | null = null;
+  private activeToken: string | null = null;
   private listeners: Map<string, Set<(...args: any[]) => void>> = new Map();
 
   /**
@@ -22,12 +26,14 @@ class SocketClient {
    */
   public connect(token: string) {
     if (this.socket) {
-      if (this.socket.connected) return;
-      this.socket.auth = { token };
-      this.socket.connect();
-      return;
+      if (this.activeToken === token) {
+        if (!this.socket.connected) this.socket.connect();
+        return;
+      }
+      this.disconnect();
     }
 
+    this.activeToken = token;
     this.socket = io(SOCKET_URL, {
       auth: { token },
       autoConnect: true,
@@ -54,14 +60,22 @@ class SocketClient {
       this.socket.disconnect();
       this.socket = null;
     }
+    this.activeToken = null;
   }
 
   public emit(event: string, data?: any) {
-    if (this.socket?.connected) {
+    if (this.socket) {
       this.socket.emit(event, data);
     } else {
-      console.warn(`[Socket Client] Cannot emit event ${event}, socket is not connected.`);
+      console.warn(`[Socket Client] Cannot emit event ${event}, socket is not initialized.`);
     }
+  }
+
+  private async expireSession(sourceSocket: Socket) {
+    if (this.socket !== sourceSocket) return;
+    this.disconnect();
+    const refreshed = await refreshAccessToken();
+    if (!refreshed) store.dispatch(logoutSuccess());
   }
 
   /**
@@ -106,6 +120,7 @@ class SocketClient {
    */
   private setupListeners() {
     if (!this.socket) return;
+    const socket = this.socket;
 
     this.socket.on('connect', () => {
       console.log('[Socket Client] Connected to real-time server.');
@@ -113,6 +128,18 @@ class SocketClient {
 
     this.socket.on('disconnect', () => {
       console.log('[Socket Client] Disconnected from server.');
+    });
+
+    socket.on('auth:expired', () => {
+      void this.expireSession(socket);
+    });
+
+    socket.on('connect_error', (error: Error) => {
+      if (error.message.startsWith('Authentication error:')) {
+        void this.expireSession(socket);
+        return;
+      }
+      console.error('[Socket Client] Connection failed:', error.message);
     });
 
     // Game lifecycle events

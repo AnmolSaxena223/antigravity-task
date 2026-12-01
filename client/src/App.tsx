@@ -41,6 +41,7 @@ const App: React.FC = () => {
   
   // Get variables from Redux Store
   const isAuthenticated = useSelector((state: RootState) => state.auth.isAuthenticated);
+  const token = useSelector((state: RootState) => state.auth.token);
   const theme = useSelector((state: RootState) => state.ui.theme);
 
   // Router States
@@ -49,6 +50,14 @@ const App: React.FC = () => {
   
   // Real-time Notification State
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
+
+  useEffect(() => {
+    if (token) {
+      socketClient.connect(token);
+    } else {
+      socketClient.disconnect();
+    }
+  }, [token]);
 
   // Socket notification listeners
   useEffect(() => {

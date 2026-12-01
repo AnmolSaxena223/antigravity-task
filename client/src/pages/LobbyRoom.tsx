@@ -20,6 +20,7 @@ import {
   AlertTriangle,
   LogOut,
   UserPlus,
+  Bot,
   QrCode,
   X
 } from 'lucide-react';
@@ -35,6 +36,7 @@ interface LobbyPlayer {
   avatar: string;
   color: 'red' | 'green' | 'yellow' | 'blue';
   isReady: boolean;
+  isBot?: boolean;
 }
 
 interface InvitedFriend {
@@ -67,6 +69,8 @@ const LobbyRoom: React.FC<LobbyRoomProps> = ({ data, onNavigate }) => {
   const [copied, setCopied] = useState(false);
   const [showFriends, setShowFriends] = useState(false);
   const [showQrModal, setShowQrModal] = useState(false);
+  const [addingBot, setAddingBot] = useState(false);
+  const [botError, setBotError] = useState<string | null>(null);
 
   const roomId = data?.roomId;
   const isHost = lobby?.hostId === currentUser?._id;
@@ -233,6 +237,29 @@ const LobbyRoom: React.FC<LobbyRoomProps> = ({ data, onNavigate }) => {
     }
   };
 
+  const handleAddBot = async () => {
+    if (!isHost || !lobby) return;
+    audioSynth.playClick();
+    setAddingBot(true);
+    setBotError(null);
+
+    try {
+      const res = await apiRequest('/room/add-bot', {
+        method: 'POST',
+        body: JSON.stringify({ roomId })
+      });
+      if (res.success && res.room) {
+        setLobby(res.room);
+      } else {
+        setBotError(res.message || 'Failed to add an AI Bot.');
+      }
+    } catch (err: any) {
+      setBotError(err.message || 'Failed to add an AI Bot.');
+    } finally {
+      setAddingBot(false);
+    }
+  };
+
   const handleLeaveRoom = async () => {
     audioSynth.playClick();
     try {
@@ -321,6 +348,7 @@ const LobbyRoom: React.FC<LobbyRoomProps> = ({ data, onNavigate }) => {
 
   const allReady = lobby.players.length >= 2 && lobby.players.every(p => p.isReady);
   const maxCap = lobby.maxPlayers || 4;
+  const botCount = lobby.players.filter(player => player.isBot === true).length;
 
   return (
     <div className="min-h-screen p-4 sm:p-6 max-w-xl mx-auto relative flex flex-col justify-between text-white">
@@ -493,12 +521,14 @@ const LobbyRoom: React.FC<LobbyRoomProps> = ({ data, onNavigate }) => {
                   {/* Host Controls for other players */}
                   {isHost && !isCurrentUser && (
                     <div className="flex items-center gap-1.5">
-                      <button
-                        onClick={() => handleTransferHost(player.userId)}
-                        className="px-2.5 py-1.5 rounded-lg bg-yellow-500/10 hover:bg-yellow-500/20 border border-yellow-500/25 text-yellow-500 text-[10px] font-black uppercase tracking-wider transition-all"
-                      >
-                        Make Host
-                      </button>
+                      {player.isBot !== true && (
+                        <button
+                          onClick={() => handleTransferHost(player.userId)}
+                          className="px-2.5 py-1.5 rounded-lg bg-yellow-500/10 hover:bg-yellow-500/20 border border-yellow-500/25 text-yellow-500 text-[10px] font-black uppercase tracking-wider transition-all"
+                        >
+                          Make Host
+                        </button>
+                      )}
                       <button
                         onClick={() => handleKickPlayer(player.userId)}
                         className="p-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/25 text-red-500 transition-all"
@@ -588,6 +618,17 @@ const LobbyRoom: React.FC<LobbyRoomProps> = ({ data, onNavigate }) => {
       <div className="mt-8 space-y-3">
         {isHost ? (
           <div className="space-y-2">
+            {botError && (
+              <p className="text-xs text-red-400 text-center" role="alert">{botError}</p>
+            )}
+            <button
+              onClick={handleAddBot}
+              disabled={addingBot || lobby.players.length >= maxCap}
+              className="w-full py-3 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all border border-indigo-500/30 bg-indigo-500/10 text-indigo-300 hover:bg-indigo-500/20 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <Bot size={15} />
+              {addingBot ? 'Adding AI Bot...' : lobby.players.length >= maxCap ? 'Lobby Full' : botCount > 0 ? 'Add Another AI Bot' : 'Add AI Bot'}
+            </button>
             <button
               onClick={handleStartGame}
               disabled={!allReady}

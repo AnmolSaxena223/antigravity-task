@@ -46,6 +46,7 @@ router.post('/leave', roomController.leaveRoom);
 router.post('/kick', roomController.kickPlayer);
 router.post('/transfer-host', roomController.transferHost);
 router.post('/toggle-ready', roomController.toggleReady);
+router.post('/add-bot', roomController.addBot);
 router.post('/start-match', roomController.startMatch);
 router.get('/details/:roomId', roomController.getRoomDetails);
 router.post('/decline-invite', roomController.declineInvite);

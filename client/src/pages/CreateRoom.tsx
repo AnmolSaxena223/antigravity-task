@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { RootState } from '../store';
 import { startMatchmaking, cancelMatchmaking, setGameError } from '../store/gameSlice';
+import { apiRequest } from '../services/api';
 import socketClient from '../services/socket';
 import GlassCard from '../components/GlassCard';
 import audioSynth from '../utils/audio';
@@ -22,6 +23,7 @@ const CreateRoom: React.FC<CreateRoomProps> = ({ data, onNavigate }) => {
   const isPrivate = data?.mode === 'private';
   const [selectedFee, setSelectedFee] = useState(50);
   const [copied, setCopied] = useState(false);
+  const [creatingRoom, setCreatingRoom] = useState(false);
 
   // If game session starts (moves to active status), transition to game board screen
   useEffect(() => {
@@ -32,7 +34,7 @@ const CreateRoom: React.FC<CreateRoomProps> = ({ data, onNavigate }) => {
     }
   }, [currentGame, onNavigate]);
 
-  const handleStartAction = () => {
+  const handleStartAction = async () => {
     if (!user) return;
     audioSynth.playClick();
     dispatch(setGameError('')); // Clear old errors
@@ -45,8 +47,22 @@ const CreateRoom: React.FC<CreateRoomProps> = ({ data, onNavigate }) => {
     }
 
     if (isPrivate) {
-      // Emit create room event
-      socketClient.emit('room:create', { entryFee: selectedFee });
+      setCreatingRoom(true);
+      try {
+        const response = await apiRequest('/room/create', {
+          method: 'POST',
+          body: JSON.stringify({ entryFee: selectedFee, maxPlayers: 4 })
+        });
+        if (!response.success || !response.room?.roomId) {
+          dispatch(setGameError(response.message || 'Failed to create private room.'));
+          return;
+        }
+        onNavigate('lobby', { roomId: response.room.roomId });
+      } catch (error: any) {
+        dispatch(setGameError(error.message || 'Failed to create private room.'));
+      } finally {
+        setCreatingRoom(false);
+      }
     } else {
       // Trigger random matchmaker search
       dispatch(startMatchmaking(selectedFee));
@@ -167,9 +183,10 @@ const CreateRoom: React.FC<CreateRoomProps> = ({ data, onNavigate }) => {
 
             <button
               onClick={handleStartAction}
-              className="w-full glass-btn glass-btn-primary py-3.5 rounded-xl text-sm"
+              disabled={creatingRoom}
+              className="w-full glass-btn glass-btn-primary py-3.5 rounded-xl text-sm disabled:opacity-60"
             >
-              {isPrivate ? 'Create Private Room Code' : 'Find Opponent Match'}
+              {creatingRoom ? 'Creating Private Room...' : isPrivate ? 'Create Private Room Code' : 'Find Opponent Match'}
             </button>
 
           </GlassCard>

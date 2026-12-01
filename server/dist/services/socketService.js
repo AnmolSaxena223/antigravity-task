@@ -8,21 +8,26 @@ const socket_io_1 = require("socket.io");
 const security_1 = require("../utils/security");
 const User_1 = require("../models/User");
 const GameSession_1 = require("../models/GameSession");
+const GameRoom_1 = require("../models/GameRoom");
+const env_1 = require("../config/env");
 const Transaction_1 = require("../models/Transaction");
 const Friend_1 = require("../models/Friend");
 const ludoEngine_1 = require("../utils/ludoEngine");
+const botService_1 = require("./botService");
 const crypto_1 = __importDefault(require("crypto"));
 const mongoose_1 = require("mongoose");
 class SocketService {
+    static instance = null;
     io;
     userSockets = new Map(); // userId -> socketId
     static activeUsers = new Map(); // userId -> socketId
     matchmakingQueue = [];
     activeTimers = new Map(); // roomId -> timers
     constructor(server) {
+        SocketService.instance = this;
         this.io = new socket_io_1.Server(server, {
             cors: {
-                origin: '*', // In production, replace with specific domains
+                origin: env_1.config.CLIENT_URL,
                 methods: ['GET', 'POST'],
                 credentials: true
             }
@@ -31,21 +36,35 @@ class SocketService {
         this.setupMiddleware();
         this.setupConnection();
     }
+    startGame(roomId) {
+        return this.startTurnTimers(roomId);
+    }
     /**
      * Set up socket authentication middleware
      */
     setupMiddleware() {
-        this.io.use((socket, next) => {
+        this.io.use(async (socket, next) => {
             const token = socket.handshake.auth.token || socket.handshake.headers.authorization?.split(' ')[1];
-            if (!token) {
+            if (typeof token !== 'string' || !token) {
                 return next(new Error('Authentication error: Token missing'));
             }
             const decoded = (0, security_1.verifyAccessToken)(token);
-            if (!decoded) {
-                return next(new Error('Authentication error: Invalid token'));
+            if (!decoded || typeof decoded.userId !== 'string' || !mongoose_1.Types.ObjectId.isValid(decoded.userId)) {
+                return next(new Error('Authentication error: Invalid or expired token'));
             }
-            socket.data.userId = decoded.userId;
-            next();
+            try {
+                const user = await User_1.User.findById(decoded.userId).select('_id status');
+                if (!user || user.status !== 'active') {
+                    return next(new Error('Authentication error: User not found or inactive'));
+                }
+                socket.data.userId = user._id.toString();
+                socket.data.accessToken = token;
+                next();
+            }
+            catch (error) {
+                console.error('[Socket] Authentication lookup failed:', error);
+                next(new Error('Socket authentication unavailable'));
+            }
         });
     }
     async broadcastOnlineStatus(userId, isOnline) {
@@ -71,6 +90,15 @@ class SocketService {
     setupConnection() {
         this.io.on('connection', (socket) => {
             const userId = socket.data.userId;
+            socket.use((_packet, next) => {
+                const decoded = (0, security_1.verifyAccessToken)(socket.data.accessToken);
+                if (!decoded || decoded.userId !== userId) {
+                    socket.emit('auth:expired');
+                    socket.disconnect(true);
+                    return;
+                }
+                next();
+            });
             console.log(`[Socket] Client connected: ${socket.id} (User: ${userId})`);
             this.userSockets.set(userId, socket.id);
             SocketService.activeUsers.set(userId, socket.id);
@@ -84,9 +112,24 @@ class SocketService {
             // Private Rooms
             socket.on('room:create', (data) => this.handleCreatePrivateRoom(socket, userId, data.entryFee));
             socket.on('room:join', (data) => this.handleJoinPrivateRoom(socket, userId, data.roomId));
-            socket.on('room:join_lobby', (data) => {
-                socket.join(data.roomId);
-                console.log(`[Socket] Bound user ${userId} to room channel ${data.roomId}`);
+            socket.on('room:join_lobby', async (data) => {
+                try {
+                    const room = await GameRoom_1.GameRoom.findOne({
+                        roomId: data.roomId,
+                        status: { $in: ['waiting', 'active'] }
+                    });
+                    const isMember = room?.players.some(player => player.userId.toString() === userId);
+                    if (!room || !isMember) {
+                        socket.emit('room:error', 'You are not a member of this lobby.');
+                        return;
+                    }
+                    socket.join(data.roomId);
+                    console.log(`[Socket] Bound user ${userId} to room channel ${data.roomId}`);
+                }
+                catch (error) {
+                    console.error('[Socket] Failed to join lobby channel:', error);
+                    socket.emit('room:error', 'Failed to join the lobby channel.');
+                }
             });
             // Game mechanics
             socket.on('game:roll', () => this.handleDiceRoll(socket, userId));
@@ -189,10 +232,16 @@ class SocketService {
      */
     async handleMatchmaking(socket, userId, entryFee) {
         try {
+            if (!Number.isFinite(entryFee) || entryFee < 0) {
+                return socket.emit('matchmake:error', 'Invalid entry fee.');
+            }
             // Validate balance
             const user = await User_1.User.findById(userId);
-            if (!user)
-                return socket.emit('error', 'User not found.');
+            if (!user) {
+                socket.emit('auth:expired');
+                socket.disconnect(true);
+                return;
+            }
             const totalBalance = user.balance.bonus + user.balance.deposit + user.balance.win;
             if (totalBalance < entryFee) {
                 return socket.emit('matchmake:error', 'Insufficient balance for entry fee.');
@@ -204,13 +253,14 @@ class SocketService {
             // Remove from any stale registrations
             this.handleCancelMatchmaking(userId);
             // Add to queue
-            this.matchmakingQueue.push({ userId, entryFee, socketId: socket.id });
+            const queueId = crypto_1.default.randomBytes(8).toString('hex');
+            this.matchmakingQueue.push({ queueId, userId, entryFee, socketId: socket.id });
             socket.emit('matchmake:queued', { entryFee });
             console.log(`[Matchmaking] User ${userId} joined queue for fee: ${entryFee}. Queue size: ${this.matchmakingQueue.length}`);
-            // Start 10s timeout to match with bot if no second player joins
+            // Start 8s timeout to match with bot if no second player joins
             setTimeout(async () => {
-                await this.checkAndStartBotMatch(userId, entryFee);
-            }, 10000);
+                await this.checkAndStartBotMatch(queueId, userId, entryFee);
+            }, 8000);
             // Try finding matches with the same entry fee
             const potentialMatches = this.matchmakingQueue.filter(q => q.entryFee === entryFee && q.userId !== userId);
             if (potentialMatches.length >= 1) {
@@ -291,43 +341,46 @@ class SocketService {
         }
     }
     /**
-     * Automatically matches the player with an AI Bot after a 10s timeout
+     * Automatically matches the player with an AI Bot after an 8s timeout
      */
-    async checkAndStartBotMatch(userId, entryFee) {
+    async checkAndStartBotMatch(queueId, userId, entryFee) {
+        let socketId;
         try {
             // Check if user is still in matchmaking queue
-            const queueIndex = this.matchmakingQueue.findIndex(q => q.userId === userId);
+            const queueIndex = this.matchmakingQueue.findIndex(q => q.queueId === queueId);
             if (queueIndex === -1)
                 return; // User already matched or cancelled
             const queueItem = this.matchmakingQueue[queueIndex];
-            // Remove from queue
-            this.matchmakingQueue.splice(queueIndex, 1);
-            console.log(`[Matchmaking] 10s timeout reached for user ${userId}. Starting match against AI Bot.`);
-            // Deduct entry fee for user
-            const deductedUser = await this.deductEntryFee(userId, entryFee);
-            if (!deductedUser) {
-                const socketId = this.userSockets.get(userId);
-                if (socketId) {
-                    this.io.to(socketId).emit('matchmake:error', 'Fee deduction failed. Match cancelled.');
-                }
+            console.log(`[Matchmaking] 8s timeout reached for user ${userId}. Starting match against AI Bot.`);
+            socketId = queueItem.socketId;
+            if (!this.io.sockets.sockets.has(socketId)) {
+                this.matchmakingQueue.splice(queueIndex, 1);
                 return;
             }
-            // Find or create Bot User
-            let botUser = await User_1.User.findOne({ email: 'bot@ludomaster.com' });
-            if (!botUser) {
-                botUser = new User_1.User({
-                    email: 'bot@ludomaster.com',
-                    name: 'AI Bot',
-                    avatar: 'avatar_5',
-                    isVerified: true,
-                    referralCode: 'BOTREF',
-                    balance: { deposit: 1000, win: 0, bonus: 0 },
-                    role: 'user',
-                    status: 'active'
-                });
-                await botUser.save();
+            const [player1, botUser] = await Promise.all([
+                User_1.User.findById(userId),
+                (0, botService_1.getOrCreateAiBot)()
+            ]);
+            const currentQueueIndex = this.matchmakingQueue.findIndex(item => item.queueId === queueId);
+            if (currentQueueIndex === -1)
+                return;
+            if (!this.io.sockets.sockets.has(socketId)) {
+                this.matchmakingQueue.splice(currentQueueIndex, 1);
+                return;
             }
-            const player1 = await User_1.User.findById(userId);
+            if (!player1) {
+                this.matchmakingQueue.splice(currentQueueIndex, 1);
+                this.io.to(socketId).emit('auth:expired');
+                this.io.sockets.sockets.get(socketId)?.disconnect(true);
+                return;
+            }
+            this.matchmakingQueue.splice(currentQueueIndex, 1);
+            // Deduct entry fee only after both player records are available.
+            const deductedUser = await this.deductEntryFee(userId, entryFee);
+            if (!deductedUser) {
+                this.io.to(socketId).emit('matchmake:error', 'Fee deduction failed. Match cancelled.');
+                return;
+            }
             const roomId = 'ROOM' + crypto_1.default.randomBytes(3).toString('hex').toUpperCase();
             const newGame = new GameSession_1.GameSession({
                 roomId,
@@ -347,11 +400,12 @@ class SocketService {
                     },
                     {
                         userId: botUser._id,
-                        name: botUser.name,
+                        name: 'AI Bot',
                         avatar: botUser.avatar,
                         color: 'green',
                         isReady: true,
                         isDisconnected: false,
+                        isBot: true,
                         skipCount: 0
                     }
                 ],
@@ -361,7 +415,7 @@ class SocketService {
             });
             await newGame.save();
             // Bind socket to room
-            const s1 = this.io.sockets.sockets.get(queueItem.socketId);
+            const s1 = this.io.sockets.sockets.get(socketId);
             s1?.join(roomId);
             // Broadcast game starting
             this.io.to(roomId).emit('game:started', this.getGameSyncPayload(newGame));
@@ -370,6 +424,12 @@ class SocketService {
         }
         catch (err) {
             console.error('[Matchmaking] Bot match initialization error:', err);
+            const queueIndex = this.matchmakingQueue.findIndex(q => q.queueId === queueId);
+            if (queueIndex >= 0)
+                this.matchmakingQueue.splice(queueIndex, 1);
+            if (socketId) {
+                this.io.to(socketId).emit('matchmake:error', 'Could not start the AI match. Please try again.');
+            }
         }
     }
     /**
@@ -378,8 +438,11 @@ class SocketService {
     async handleCreatePrivateRoom(socket, userId, entryFee) {
         try {
             const user = await User_1.User.findById(userId);
-            if (!user)
-                return socket.emit('error', 'User not found');
+            if (!user) {
+                socket.emit('auth:expired');
+                socket.disconnect(true);
+                return;
+            }
             const totalBalance = user.balance.bonus + user.balance.deposit + user.balance.win;
             if (totalBalance < entryFee) {
                 return socket.emit('room:error', 'Insufficient balance to host room.');
@@ -431,8 +494,11 @@ class SocketService {
                 return socket.emit('room:error', 'You are already in this room.');
             }
             const user = await User_1.User.findById(userId);
-            if (!user)
-                return socket.emit('error', 'User not found');
+            if (!user) {
+                socket.emit('auth:expired');
+                socket.disconnect(true);
+                return;
+            }
             const totalBalance = user.balance.bonus + user.balance.deposit + user.balance.win;
             if (totalBalance < game.entryFee) {
                 return socket.emit('room:error', 'Insufficient balance to enter this room.');
@@ -687,7 +753,7 @@ class SocketService {
             const game = await GameSession_1.GameSession.findOne({ roomId, status: 'active' });
             if (game) {
                 const activePlayer = game.players[game.turnIndex];
-                if (activePlayer && activePlayer.name === 'AI Bot') {
+                if (activePlayer?.isBot === true) {
                     this.checkAndExecuteBotTurn(roomId);
                     return;
                 }
@@ -720,7 +786,7 @@ class SocketService {
             if (!game)
                 return;
             const activePlayer = game.players[game.turnIndex];
-            if (activePlayer.name !== 'AI Bot')
+            if (activePlayer.isBot !== true)
                 return;
             console.log(`[Bot Engine] Executing Bot turn for room ${roomId}`);
             this.clearRoomTimers(roomId);
@@ -742,7 +808,7 @@ class SocketService {
             if (!game)
                 return;
             const activePlayer = game.players[game.turnIndex];
-            if (activePlayer.name !== 'AI Bot')
+            if (activePlayer.isBot !== true)
                 return;
             const rolledValue = crypto_1.default.randomInt(1, 7);
             game.diceValue = rolledValue;
@@ -786,7 +852,7 @@ class SocketService {
             if (!game)
                 return;
             const activePlayer = game.players[game.turnIndex];
-            if (activePlayer.name !== 'AI Bot')
+            if (activePlayer.isBot !== true)
                 return;
             const diceValue = game.diceValue || 1;
             const validMoves = [];
@@ -857,7 +923,7 @@ class SocketService {
                 game.winner = activePlayer.userId;
                 await game.save();
                 // Update real user loser statistics
-                const humanPlayer = game.players.find(p => p.name !== 'AI Bot');
+                const humanPlayer = game.players.find(p => p.isBot !== true);
                 if (humanPlayer) {
                     const u = await User_1.User.findById(humanPlayer.userId);
                     if (u) {

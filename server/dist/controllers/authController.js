@@ -180,7 +180,7 @@ const verifyEmailOtp = async (req, res) => {
         res.cookie('refreshToken', refreshToken, {
             httpOnly: true,
             secure: env_1.config.NODE_ENV === 'production',
-            sameSite: 'strict',
+            sameSite: env_1.config.NODE_ENV === 'production' ? 'none' : 'strict',
             maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
         });
         return res.status(200).json({
@@ -239,7 +239,7 @@ const login = async (req, res) => {
         res.cookie('refreshToken', refreshToken, {
             httpOnly: true,
             secure: env_1.config.NODE_ENV === 'production',
-            sameSite: 'strict',
+            sameSite: env_1.config.NODE_ENV === 'production' ? 'none' : 'strict',
             maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
         });
         return res.status(200).json({
@@ -291,7 +291,7 @@ const refreshToken = async (req, res) => {
         res.cookie('refreshToken', newRefreshToken, {
             httpOnly: true,
             secure: env_1.config.NODE_ENV === 'production',
-            sameSite: 'strict',
+            sameSite: env_1.config.NODE_ENV === 'production' ? 'none' : 'strict',
             maxAge: 7 * 24 * 60 * 60 * 1000
         });
         return res.status(200).json({

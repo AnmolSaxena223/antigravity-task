@@ -7,6 +7,7 @@ import { GameInvite } from '../models/GameInvite';
 import { GameSession } from '../models/GameSession';
 import { Transaction } from '../models/Transaction';
 import { SocketService } from '../services/socketService';
+import { getOrCreateAiBot } from '../services/botService';
 import crypto from 'crypto';
 
 /**
@@ -109,7 +110,7 @@ export const createRoom = async (req: AuthenticatedRequest, res: Response) => {
 
     const user = await User.findById(userId);
     if (!user) {
-      return res.status(444).json({ success: false, message: 'User not found.' });
+      return res.status(401).json({ success: false, message: 'Session expired. Please log in again.' });
     }
 
     const stake = Number(entryFee) || 0;
@@ -182,7 +183,7 @@ export const inviteFriend = async (req: AuthenticatedRequest, res: Response) => 
 
     const inviter = await User.findById(inviterId);
     if (!inviter) {
-      return res.status(444).json({ success: false, message: 'Inviter user not found.' });
+      return res.status(401).json({ success: false, message: 'Session expired. Please log in again.' });
     }
 
     // Check block list validation
@@ -276,7 +277,7 @@ export const joinRoom = async (req: AuthenticatedRequest, res: Response) => {
 
     const user = await User.findById(userId);
     if (!user) {
-      return res.status(444).json({ success: false, message: 'User not found.' });
+      return res.status(401).json({ success: false, message: 'Session expired. Please log in again.' });
     }
 
     // Check block list validation against room host
@@ -375,28 +376,25 @@ export const leaveRoom = async (req: AuthenticatedRequest, res: Response) => {
 
     const io = (global as any).socketIO;
 
-    if (room.players.length === 0) {
-      // Cancel room if empty
+    const nextHumanHost = room.players.find(player => player.isBot !== true);
+    if (room.players.length === 0 || !nextHumanHost) {
       room.status = 'cancelled';
       await room.save();
     } else {
-      // If host left, transfer host
       if (room.hostId.toString() === userId) {
-        const nextHost = room.players[0];
-        room.hostId = nextHost.userId;
-        nextHost.isReady = true; // Host is always ready
+        room.hostId = nextHumanHost.userId;
+        nextHumanHost.isReady = true;
         
         if (io) {
           io.to(room.roomId).emit('room:host_transferred', {
-            newHostId: nextHost.userId,
-            newHostName: nextHost.name
+            newHostId: nextHumanHost.userId,
+            newHostName: nextHumanHost.name
           });
         }
       }
 
       await room.save();
 
-      // Emit Room Left
       if (io) {
         io.to(room.roomId).emit('room:left', {
           players: room.players,
@@ -437,8 +435,9 @@ export const kickPlayer = async (req: AuthenticatedRequest, res: Response) => {
       return res.status(400).json({ success: false, message: 'Player is not in the room.' });
     }
 
-    // Refund target player
-    await refundEntryFee(targetUserId, room.entryFee);
+    if (room.players[playerIndex].isBot !== true) {
+      await refundEntryFee(targetUserId, room.entryFee);
+    }
 
     // Remove player
     room.players.splice(playerIndex, 1);
@@ -489,6 +488,9 @@ export const transferHost = async (req: AuthenticatedRequest, res: Response) => 
     const targetPlayer = room.players.find(p => p.userId.toString() === targetUserId);
     if (!targetPlayer) {
       return res.status(400).json({ success: false, message: 'Target user is not in this room.' });
+    }
+    if (targetPlayer.isBot === true) {
+      return res.status(400).json({ success: false, message: 'An AI Bot cannot be the room host.' });
     }
 
     room.hostId = targetPlayer.userId;
@@ -559,6 +561,74 @@ export const toggleReady = async (req: AuthenticatedRequest, res: Response) => {
 };
 
 /**
+ * Add an AI Bot to a waiting private room (host only)
+ */
+export const addBot = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { roomId } = req.body;
+    const hostId = req.user?.userId;
+
+    if (!roomId) {
+      return res.status(400).json({ success: false, message: 'Room ID is required.' });
+    }
+    if (!hostId) {
+      return res.status(401).json({ success: false, message: 'Unauthorized.' });
+    }
+
+    const room = await GameRoom.findOne({ roomId, status: 'waiting' });
+    if (!room) {
+      return res.status(404).json({ success: false, message: 'Waiting room not found.' });
+    }
+    if (room.hostId.toString() !== hostId) {
+      return res.status(403).json({ success: false, message: 'Only the room host can add an AI Bot.' });
+    }
+    if (room.players.length >= room.maxPlayers) {
+      return res.status(400).json({ success: false, message: 'The room is full.' });
+    }
+
+    let botIndex = 0;
+    let bot = await getOrCreateAiBot(botIndex);
+    while (room.players.some(
+      player => player.isBot === true && player.userId.toString() === bot._id.toString()
+    )) {
+      botIndex += 1;
+      bot = await getOrCreateAiBot(botIndex);
+    }
+    const colors: ('red' | 'green' | 'yellow' | 'blue')[] = ['red', 'green', 'yellow', 'blue'];
+    const assignedColor = colors.find(color => !room.players.some(player => player.color === color));
+    if (!assignedColor) {
+      return res.status(400).json({ success: false, message: 'No player slots are available.' });
+    }
+
+    room.players.push({
+      userId: bot._id,
+      name: 'AI Bot',
+      avatar: bot.avatar,
+      color: assignedColor,
+      isReady: true,
+      isBot: true
+    });
+    await room.save();
+
+    const io = (global as any).socketIO;
+    io?.to(room.roomId).emit('room:joined', {
+      players: room.players,
+      joinedPlayer: {
+        userId: bot._id,
+        name: 'AI Bot',
+        avatar: bot.avatar,
+        color: assignedColor,
+        isBot: true
+      }
+    });
+
+    return res.status(200).json({ success: true, room });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+/**
  * Start Match (Host only)
  */
 export const startMatch = async (req: AuthenticatedRequest, res: Response) => {
@@ -582,6 +652,9 @@ export const startMatch = async (req: AuthenticatedRequest, res: Response) => {
     if (room.players.length < 2) {
       return res.status(400).json({ success: false, message: 'Need at least 2 players to start a match.' });
     }
+    if (!room.players.every(player => player.isReady)) {
+      return res.status(400).json({ success: false, message: 'All players must be ready before starting the match.' });
+    }
 
     // Initialize Game Session in active status
     const entryFee = room.entryFee;
@@ -597,6 +670,7 @@ export const startMatch = async (req: AuthenticatedRequest, res: Response) => {
         name: p.name,
         avatar: p.avatar,
         color: p.color,
+        isBot: p.isBot === true,
         isReady: true,
         isDisconnected: false,
         skipCount: 0,
@@ -648,6 +722,8 @@ export const startMatch = async (req: AuthenticatedRequest, res: Response) => {
       
       io.to(room.roomId).emit('game:started', gamePayload);
     }
+
+    await SocketService.instance?.startGame(room.roomId);
 
     return res.status(200).json({ success: true, gameSession: newGame });
   } catch (error: any) {

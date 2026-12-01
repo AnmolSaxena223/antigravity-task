@@ -55,6 +55,7 @@ for (const env of requiredEnv) {
 }
 exports.config = {
     PORT: parseInt(process.env.PORT || '5000', 10),
+    CLIENT_URL: process.env.CLIENT_URL || 'http://localhost:5173',
     MONGO_URI: process.env.MONGO_URI || 'mongodb://localhost:27017/ludo_game',
     JWT_SECRET: process.env.JWT_SECRET,
     JWT_REFRESH_SECRET: process.env.JWT_REFRESH_SECRET,

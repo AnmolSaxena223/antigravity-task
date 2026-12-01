@@ -6,6 +6,7 @@ export interface IRoomPlayer {
   avatar: string;
   color: 'red' | 'green' | 'yellow' | 'blue';
   isReady: boolean;
+  isBot?: boolean;
 }
 
 export interface IGameRoom extends Document {
@@ -26,7 +27,8 @@ const RoomPlayerSchema = new Schema<IRoomPlayer>(
     name: { type: String, required: true },
     avatar: { type: String, required: true },
     color: { type: String, enum: ['red', 'green', 'yellow', 'blue'], required: true },
-    isReady: { type: Boolean, default: false }
+    isReady: { type: Boolean, default: false },
+    isBot: { type: Boolean, default: false }
   },
   { _id: false }
 );

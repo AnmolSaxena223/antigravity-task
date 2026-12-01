@@ -1,4 +1,6 @@
 import { Response, NextFunction, Request } from 'express';
+import { Types } from 'mongoose';
+import { User } from '../models/User';
 import { verifyAccessToken } from '../utils/security';
 
 export interface AuthenticatedRequest extends Request {
@@ -11,7 +13,7 @@ export interface AuthenticatedRequest extends Request {
 /**
  * Middleware to authenticate requests via JWT access token.
  */
-export const authenticateJWT = (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+export const authenticateJWT = async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
   const authHeader = req.headers.authorization;
   let token = '';
 
@@ -26,16 +28,25 @@ export const authenticateJWT = (req: AuthenticatedRequest, res: Response, next: 
   }
 
   const decoded = verifyAccessToken(token);
-  if (!decoded) {
+  if (!decoded || typeof decoded.userId !== 'string' || !Types.ObjectId.isValid(decoded.userId)) {
     return res.status(401).json({ success: false, message: 'Invalid or expired access token.' });
   }
 
-  req.user = {
-    userId: decoded.userId,
-    role: decoded.role,
-  };
+  try {
+    const user = await User.findById(decoded.userId).select('_id role status');
+    if (!user || user.status !== 'active') {
+      return res.status(401).json({ success: false, message: 'Session expired. Please log in again.' });
+    }
 
-  next();
+    req.user = {
+      userId: user._id.toString(),
+      role: user.role,
+    };
+
+    next();
+  } catch (error) {
+    next(error);
+  }
 };
 
 /**

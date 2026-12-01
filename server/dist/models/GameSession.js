@@ -14,6 +14,7 @@ const GamePlayerSchema = new mongoose_1.Schema({
     color: { type: String, enum: ['red', 'green', 'yellow', 'blue'], required: true },
     isReady: { type: Boolean, default: false },
     isDisconnected: { type: Boolean, default: false },
+    isBot: { type: Boolean, default: false },
     tokens: {
         type: [PlayerTokenSchema],
         default: () => [
