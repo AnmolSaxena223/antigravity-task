@@ -11,16 +11,9 @@ import SoundToggle from '../components/SoundToggle';
 import FriendsPanel from '../components/FriendsPanel';
 import audioSynth from '../utils/audio';
 import {
-  Trophy,
   Wallet,
-  Play,
-  PlusCircle,
-  Users,
-  History,
   Settings,
   HelpCircle,
-  Share2,
-  User as UserIcon,
   LogOut,
   Sparkles,
   ShieldCheck,
@@ -153,15 +146,15 @@ const Home: React.FC<HomeProps> = ({ onNavigate }) => {
             </span>
             <div className="flex items-baseline gap-1">
               <span className="text-3xl font-black text-slate-900 dark:text-white">
-                {"\u20B9"}{combinedBalance.toFixed(2)}
+                &#8377;{combinedBalance.toFixed(2)}
               </span>
               <span className="text-xs text-slate-800 dark:text-slate-400 font-bold">INR</span>
             </div>
             {/* Wallet breakdowns */}
             <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-[11px] font-semibold text-slate-800 dark:text-slate-400">
-              <span>Dep: <b className="text-slate-900 dark:text-white">{"\u20B9"}{user.balance.deposit}</b></span>
-              <span>Win: <b className="text-emerald-600 dark:text-emerald-400">{"\u20B9"}{user.balance.win}</b></span>
-              <span>Bonus: <b className="text-indigo-600 dark:text-indigo-400">{"\u20B9"}{user.balance.bonus}</b></span>
+              <span>Dep: <b className="text-slate-900 dark:text-white">&#8377;{user.balance.deposit}</b></span>
+              <span>Win: <b className="text-emerald-600 dark:text-emerald-400">&#8377;{user.balance.win}</b></span>
+              <span>Bonus: <b className="text-indigo-600 dark:text-indigo-400">&#8377;{user.balance.bonus}</b></span>
             </div>
           </div>
           
@@ -182,12 +175,6 @@ const Home: React.FC<HomeProps> = ({ onNavigate }) => {
           onClick={handleQuickMatch}
           className="relative h-28 rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-750 hover:from-indigo-500 hover:to-violet-650 text-white font-extrabold shadow-lg shadow-indigo-600/25 border border-white/10 hover:-translate-y-1 hover:shadow-2xl hover:shadow-indigo-500/30 transition-all duration-300 flex flex-col items-center justify-center gap-2 group overflow-hidden active:scale-95"
         >
-          <span className="absolute -right-4 -bottom-4 text-white/5 group-hover:scale-125 transition-transform duration-500">
-            <Play size={100} />
-          </span>
-          <div className="p-2.5 rounded-full bg-white/15 backdrop-blur-md">
-            <Play size={24} className="fill-current text-white" />
-          </div>
           <span className="text-xs tracking-wider uppercase">Quick Play</span>
         </button>
 
@@ -196,12 +183,6 @@ const Home: React.FC<HomeProps> = ({ onNavigate }) => {
           onClick={handleCreateRoom}
           className="relative h-28 rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700 hover:from-emerald-500 hover:to-teal-650 text-white font-extrabold shadow-lg shadow-emerald-600/25 border border-white/10 hover:-translate-y-1 hover:shadow-2xl hover:shadow-emerald-500/30 transition-all duration-300 flex flex-col items-center justify-center gap-2 group overflow-hidden active:scale-95"
         >
-          <span className="absolute -right-4 -bottom-4 text-white/5 group-hover:scale-125 transition-transform duration-500">
-            <PlusCircle size={100} />
-          </span>
-          <div className="p-2.5 rounded-full bg-white/15 backdrop-blur-md">
-            <PlusCircle size={24} />
-          </div>
           <span className="text-xs tracking-wider uppercase">Host Private Match</span>
         </button>
 
@@ -210,12 +191,6 @@ const Home: React.FC<HomeProps> = ({ onNavigate }) => {
           onClick={() => { audioSynth.playClick(); setShowFriends(true); }}
           className="relative h-28 rounded-2xl bg-gradient-to-br from-fuchsia-600 to-pink-700 hover:from-fuchsia-500 hover:to-pink-605 text-white font-extrabold shadow-lg shadow-fuchsia-600/25 border border-white/10 hover:-translate-y-1 hover:shadow-2xl hover:shadow-fuchsia-500/30 transition-all duration-300 flex flex-col items-center justify-center gap-2 group overflow-hidden active:scale-95"
         >
-          <span className="absolute -right-4 -bottom-4 text-white/5 group-hover:scale-125 transition-transform duration-500">
-            <Users size={100} />
-          </span>
-          <div className="p-2.5 rounded-full bg-white/15 backdrop-blur-md">
-            <Users size={24} />
-          </div>
           <span className="text-xs tracking-wider uppercase">Friends</span>
         </button>
       </div>
@@ -228,9 +203,6 @@ const Home: React.FC<HomeProps> = ({ onNavigate }) => {
           onClick={handleJoinRoom}
           className="glass-card glass-card-hover p-4 flex flex-col items-center justify-center gap-2 text-center text-slate-800 dark:text-slate-200"
         >
-          <div className="p-2 rounded-xl bg-blue-500/10 text-blue-500 dark:text-blue-400">
-            <PlusCircle size={20} />
-          </div>
           <span className="text-[10px] font-bold uppercase tracking-wider">Join Code</span>
         </button>
 
@@ -239,9 +211,6 @@ const Home: React.FC<HomeProps> = ({ onNavigate }) => {
           onClick={() => { audioSynth.playClick(); onNavigate('match-history'); }}
           className="glass-card glass-card-hover p-4 flex flex-col items-center justify-center gap-2 text-center text-slate-800 dark:text-slate-200"
         >
-          <div className="p-2 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
-            <History size={20} />
-          </div>
           <span className="text-[10px] font-bold uppercase tracking-wider">Match History</span>
         </button>
 
@@ -250,9 +219,6 @@ const Home: React.FC<HomeProps> = ({ onNavigate }) => {
           onClick={() => { audioSynth.playClick(); onNavigate('leaderboard'); }}
           className="glass-card glass-card-hover p-4 flex flex-col items-center justify-center gap-2 text-center text-slate-800 dark:text-slate-200"
         >
-          <div className="p-2 rounded-xl bg-yellow-500/10 text-yellow-600 dark:text-yellow-400">
-            <Trophy size={20} />
-          </div>
           <span className="text-[10px] font-bold uppercase tracking-wider">Leaderboard</span>
         </button>
 
@@ -261,9 +227,6 @@ const Home: React.FC<HomeProps> = ({ onNavigate }) => {
           onClick={() => { audioSynth.playClick(); onNavigate('referral'); }}
           className="glass-card glass-card-hover p-4 flex flex-col items-center justify-center gap-2 text-center text-slate-800 dark:text-slate-200"
         >
-          <div className="p-2 rounded-xl bg-pink-500/10 text-pink-500 dark:text-pink-400">
-            <Share2 size={20} />
-          </div>
           <span className="text-[10px] font-bold uppercase tracking-wider">Referrals</span>
         </button>
 

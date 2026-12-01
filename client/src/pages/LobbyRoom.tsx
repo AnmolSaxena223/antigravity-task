@@ -368,7 +368,7 @@ const LobbyRoom: React.FC<LobbyRoomProps> = ({ data, onNavigate }) => {
             <div>
               <h2 className="text-lg font-extrabold tracking-wide">Waiting Lounge</h2>
               <span className="text-[10px] text-indigo-400 font-bold uppercase tracking-wider block">
-                Stake: {"\u20B9"}{lobby.entryFee} coins &bull; {maxCap} Players
+                Stake: &#8377;{lobby.entryFee} coins &bull; {maxCap} Players
               </span>
             </div>
           </div>

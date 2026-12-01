@@ -95,7 +95,7 @@ const App: React.FC = () => {
       addNotification({
         type: 'invite',
         title: 'Game Invitation',
-        message: `${data.inviter.name} invited you to play! (Stake: \u20B9${data.entryFee})`,
+        message: `${data.inviter.name} invited you to play! (Stake: Rs. ${data.entryFee})`,
         data: { roomId: data.roomId, inviteId: data.inviteId }
       });
     };

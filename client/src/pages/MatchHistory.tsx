@@ -106,10 +106,10 @@ const MatchHistory: React.FC<MatchHistoryProps> = ({ onNavigate }) => {
 
                 <div className="text-right shrink-0">
                   <span className={`text-base font-extrabold block ${isWon ? 'text-emerald-500' : 'text-slate-500'}`}>
-                    {isWon ? `+\u20B9${match.prizePool.toFixed(1)}` : `-\u20B9${match.entryFee.toFixed(1)}`}
+                    {isWon ? `+Rs. ${match.prizePool.toFixed(1)}` : `-Rs. ${match.entryFee.toFixed(1)}`}
                   </span>
                   <span className="text-[9px] text-slate-800 dark:text-slate-400 font-bold">
-                    Entry stake: {"\u20B9"}{match.entryFee}
+                    Entry stake: &#8377;{match.entryFee}
                   </span>
                 </div>
               </GlassCard>
